@@ -1,0 +1,828 @@
+# SELLBIRD – B2B TRAINING DEMAND RADAR
+## T02 – SYSTEM ARCHITECTURE & DATA FLOW
+
+**Phiên bản:** V1.0  
+**Trạng thái:** Draft – Đã có T01 làm cơ sở  
+**Người phụ trách:** Tuyển – Product/Business Owner  
+**Đối tượng đọc:** Dũng, Phước, Hải và Tuyển
+
+---
+
+# 1. Mục đích của tài liệu
+
+Tài liệu này mô tả cách Sellbird được tổ chức và cách dữ liệu di chuyển từ lúc tìm kiếm doanh nghiệp cho đến khi tạo ra một tín hiệu nhu cầu đào tạo có thể sử dụng được.
+
+Mục tiêu là giúp cả team có cùng một hình dung về hệ thống trước khi triển khai từng module.
+
+T02 tập trung vào ba nội dung:
+
+- **System Architecture:** Hệ thống gồm những thành phần nào và chúng phối hợp với nhau ra sao?
+- **Data Flow:** Dữ liệu đi qua những bước nào, từ đầu vào đến đầu ra?
+- **Module Responsibility:** Mỗi thành phần chịu trách nhiệm thực hiện công việc gì?
+
+Tài liệu không đi sâu vào cách viết code, cấu hình API hay thiết kế chi tiết database. Những nội dung đó sẽ được cụ thể hóa trong quá trình triển khai và các tài liệu kỹ thuật liên quan.
+
+# 2. Tổng quan kiến trúc Sellbird
+
+Sellbird được thiết kế theo mô hình pipeline xử lý dữ liệu.
+
+Có thể hiểu đơn giản: hệ thống nhận thông tin đầu vào, xử lý lần lượt qua nhiều công đoạn, sau đó lưu lại những kết quả có giá trị.
+
+Pipeline tổng thể gồm 7 thành phần:
+
+1. **Company Discovery:** Tìm kiếm doanh nghiệp.
+2. **Website Verification:** Kiểm tra website chính thức.
+3. **Website Crawler:** Thu thập nội dung công khai từ website.
+4. **Content Processing:** Làm sạch, chuẩn hóa và loại bỏ dữ liệu không cần thiết.
+5. **Demand Detection:** Phát hiện và phân loại tín hiệu nhu cầu đào tạo.
+6. **Scoring & Deduplication:** Đánh giá mức độ ưu tiên và loại bỏ dữ liệu trùng lặp.
+7. **Data Storage:** Lưu trữ kết quả vào hệ thống.
+
+Ngoài ra, hệ thống cần có một thành phần điều phối để quản lý toàn bộ quá trình chạy, theo dõi trạng thái và xử lý lỗi.
+
+## 2.1. Sơ đồ kiến trúc tổng quan
+
+```text
+                 SEARCH PROVIDER
+                  (Company Search)
+                         |
+                         v
+                1. COMPANY DISCOVERY
+                Tìm kiếm doanh nghiệp
+                         |
+                         v
+                2. WEBSITE VERIFICATION
+                Xác minh website chính thức
+                         |
+                         v
+                  3. WEBSITE CRAWLER
+                Thu thập nội dung website
+                         |
+                         v
+                 4. CONTENT PROCESSING
+               Làm sạch và chuẩn hóa dữ liệu
+                         |
+                         v
+                 5. DEMAND DETECTION
+                Phát hiện nhu cầu đào tạo
+                    /          \
+                   /            \
+             RULE ENGINE      AI CLASSIFIER
+                   \            /
+                    \          /
+                         |
+                         v
+               6. SCORING & DEDUPLICATION
+               Đánh giá và loại bỏ trùng lặp
+                         |
+                         v
+                  7. DATA STORAGE
+                   SUPABASE
+                         |
+                         v
+                 SELLBIRD DATA OUTPUT
+```
+
+**Thành phần điều phối (Pipeline Orchestrator)** quản lý việc thực hiện các bước trên, từ lúc bắt đầu một lần quét cho đến khi hoàn thành hoặc ghi nhận lỗi.
+
+**GitHub Actions** là môi trường dự kiến để khởi chạy pipeline tự động hoặc thủ công. Nó không phải nơi lưu trữ dữ liệu lâu dài.
+
+## 2.2. Nguyên tắc kiến trúc
+
+Sellbird cần tuân thủ một số nguyên tắc:
+
+**1. Tách biệt từng công đoạn**
+
+Mỗi module đảm nhiệm một nhiệm vụ rõ ràng. Khi cần thay đổi Search Provider, Crawler hoặc AI Provider, không nên phải viết lại toàn bộ hệ thống.
+
+**2. Dữ liệu phải có nguồn gốc**
+
+Mọi tín hiệu nhu cầu đều phải truy ngược được về doanh nghiệp, website, trang nội dung và bằng chứng gốc.
+
+**3. AI không quyết định mọi thứ**
+
+Rules và AI có vai trò bổ trợ. Rules xử lý các điều kiện rõ ràng, AI hỗ trợ hiểu ngữ cảnh phức tạp hơn.
+
+**4. Có thể chạy lại mà không tạo dữ liệu trùng**
+
+Nếu một lần quét bị lỗi giữa chừng, hệ thống cần có khả năng tiếp tục hoặc chạy lại mà không tạo ra các bản ghi trùng lặp.
+
+**5. Tách biệt dữ liệu Sellbird và Radar Leads**
+
+Sellbird sử dụng Supabase project riêng, không sử dụng chung database của MCNA Radar Leads.
+
+# 3. Chi tiết từng thành phần
+
+## 3.1. Company Discovery – Tìm kiếm doanh nghiệp
+
+**Mục tiêu:** Tìm ra những doanh nghiệp có khả năng thuộc thị trường mục tiêu của MCNA.
+
+Đây là điểm bắt đầu của hệ thống.
+
+Hệ thống sử dụng Search Provider để tìm kiếm thông tin doanh nghiệp dựa trên các từ khóa, truy vấn và tiêu chí đã xác định.
+
+Ví dụ:
+
+- Doanh nghiệp sản xuất tại Việt Nam.
+- Công ty công nghệ tại Hà Nội.
+- Ngân hàng và tổ chức tài chính tại Việt Nam.
+- Doanh nghiệp bán lẻ có hoạt động chuyển đổi số.
+
+Các truy vấn có thể được thiết kế bằng tiếng Việt và tiếng Anh.
+
+**Đầu vào:**
+- Danh sách truy vấn tìm kiếm.
+- Thị trường mục tiêu.
+- Tiêu chí tìm kiếm doanh nghiệp.
+- Search Provider.
+
+**Đầu ra:**
+- Tên doanh nghiệp.
+- Website/domain được tìm thấy.
+- URL nguồn phát hiện.
+- Thông tin nhận diện ban đầu nếu có.
+
+**Lưu ý:** Kết quả tìm kiếm ban đầu chỉ là doanh nghiệp ứng viên. Chưa được mặc định website tìm thấy là website chính thức.
+
+**Người phụ trách chính:** Dũng.
+
+## 3.2. Website Verification – Xác minh website
+
+**Mục tiêu:** Xác định website được tìm thấy có thực sự thuộc về doanh nghiệp hay không.
+
+Ví dụ, khi hệ thống tìm thấy doanh nghiệp ABC, kết quả có thể chứa nhiều đường dẫn khác nhau:
+
+- Website chính thức của ABC.
+- Trang danh bạ doanh nghiệp.
+- Bài viết báo chí nhắc đến ABC.
+- Trang tuyển dụng của bên thứ ba.
+
+Sellbird cần ưu tiên website chính thức của doanh nghiệp.
+
+Các bước kiểm tra có thể bao gồm:
+
+- Kiểm tra domain và thông tin nhận diện doanh nghiệp.
+- Kiểm tra nội dung giới thiệu và tên thương hiệu.
+- Kiểm tra khả năng truy cập website.
+- Phân biệt website chính thức với website bên thứ ba.
+
+Nếu chưa đủ cơ sở xác minh, doanh nghiệp cần được đánh dấu chưa xác minh thay vì tự động coi là hợp lệ.
+
+**Đầu vào:**
+- Tên doanh nghiệp.
+- Domain và URL tìm thấy.
+- Thông tin nhận diện ban đầu.
+
+**Đầu ra:**
+- Website chính thức đã xác minh.
+- Domain chuẩn hóa.
+- Trạng thái xác minh.
+- Lý do nếu không thể xác minh.
+
+**Người phụ trách chính:** Dũng phối hợp với Phước.
+
+## 3.3. Website Crawler – Thu thập nội dung website
+
+**Mục tiêu:** Đọc và thu thập những nội dung công khai trên website chính thức có khả năng chứa thông tin về nhu cầu đào tạo.
+
+Sau khi xác minh website, hệ thống sẽ truy cập các trang phù hợp.
+
+Các nhóm trang ưu tiên:
+
+| Nhóm trang | Nội dung có thể tìm thấy |
+|---|---|
+| About Us | Giới thiệu doanh nghiệp, lĩnh vực hoạt động |
+| News / Blog | Tin tức, kế hoạch và hoạt động mới |
+| Careers | Tuyển dụng, yêu cầu kỹ năng, phát triển nhân sự |
+| Training / Academy | Chương trình đào tạo và nâng cao năng lực |
+| Events / Workshop | Hội thảo, sự kiện và hoạt động chuyên môn |
+| Partnership | Nhu cầu tìm kiếm đối tác hoặc hợp tác |
+
+Crawler không cần tải toàn bộ website. Hệ thống cần ưu tiên những trang có khả năng cung cấp thông tin hữu ích.
+
+Một số nguyên tắc:
+
+- Chỉ thu thập nội dung công khai trên website chính thức.
+- Tôn trọng robots.txt và các giới hạn truy cập phù hợp.
+- Có giới hạn số trang và thời gian xử lý mỗi domain.
+- Tránh gửi quá nhiều request liên tiếp đến một website.
+- Không truy cập các khu vực yêu cầu đăng nhập hoặc vượt qua cơ chế bảo vệ truy cập.
+
+**Đầu vào:**
+- Domain đã xác minh.
+- Danh sách URL hoặc sitemap.
+- Quy tắc thu thập dữ liệu.
+
+**Đầu ra:**
+- URL trang đã thu thập.
+- Nội dung trang.
+- Tiêu đề.
+- Thời điểm thu thập.
+- Trạng thái xử lý.
+- Thông tin lỗi nếu có.
+
+**Người phụ trách chính:** Phước.
+
+## 3.4. Content Processing – Làm sạch và chuẩn hóa dữ liệu
+
+**Mục tiêu:** Chuyển nội dung website thành dữ liệu dễ xử lý và phân tích.
+
+Nội dung thu thập từ website thường chứa nhiều thành phần không cần thiết:
+
+- Menu điều hướng.
+- Footer.
+- Banner quảng cáo.
+- Nội dung lặp lại.
+- HTML và mã định dạng.
+- Thông tin không liên quan đến nhu cầu đào tạo.
+
+Do đó, hệ thống cần xử lý trước khi đưa nội dung vào bước nhận diện nhu cầu.
+
+Các công việc chính:
+
+1. Trích xuất nội dung văn bản.
+2. Loại bỏ HTML và các thành phần không cần thiết.
+3. Chuẩn hóa khoảng trắng, ký tự và định dạng.
+4. Nhận diện ngôn ngữ.
+5. Loại bỏ nội dung trùng lặp.
+6. Lưu lại URL và thông tin nguồn gốc.
+
+Ví dụ:
+
+Nội dung ban đầu:
+
+```text
+<html>
+  <body>
+    <nav>Home | About | Contact</nav>
+    <h1>AI Training Program</h1>
+    <p>We are looking for a partner
+       to train our employees in AI.</p>
+    <footer>Copyright 2026</footer>
+  </body>
+</html>
+```
+
+Sau khi xử lý:
+
+```text
+Title: AI Training Program
+
+Content:
+We are looking for a partner to train
+our employees in AI.
+```
+
+**Đầu vào:** Nội dung trang web đã thu thập.
+
+**Đầu ra:** Văn bản sạch, chuẩn hóa và có thể truy xuất về URL gốc.
+
+**Người phụ trách chính:** Phước.
+
+## 3.5. Demand Detection – Phát hiện nhu cầu đào tạo
+
+**Mục tiêu:** Xác định nội dung nào thực sự thể hiện tín hiệu liên quan đến nhu cầu đào tạo.
+
+Đây là thành phần quan trọng nhất về mặt nghiệp vụ của Sellbird.
+
+Không phải mọi nội dung liên quan đến Data hay AI đều có giá trị như nhau.
+
+Ví dụ:
+
+| Nội dung phát hiện | Đánh giá ban đầu |
+|---|---|
+| Tìm đơn vị đào tạo Power BI cho nhân viên | Nhu cầu trực tiếp |
+| Có kế hoạch đào tạo AI nội bộ | Nhu cầu đào tạo tiềm năng hoặc trực tiếp tùy ngữ cảnh |
+| Đang triển khai chuyển đổi số | Tín hiệu gián tiếp |
+| Tuyển Data Analyst | Chưa đủ cơ sở xác định nhu cầu đào tạo |
+| Công ty cung cấp khóa học AI cho khách hàng | Nhà cung cấp đào tạo, không phải khách hàng mua dịch vụ |
+
+### Cách xử lý Hybrid
+
+Sellbird sử dụng hai lớp phân tích:
+
+**Lớp 1 – Rule-based**
+
+Bộ quy tắc kiểm tra từ khóa, cụm từ và điều kiện liên quan đến nhu cầu đào tạo.
+
+Ví dụ:
+
+- training employees.
+- tìm đơn vị đào tạo.
+- corporate training.
+- đào tạo nội bộ.
+- AI workshop.
+- nâng cao năng lực phân tích dữ liệu.
+
+Rules giúp lọc nhanh những nội dung có khả năng liên quan và loại bỏ một số trường hợp không phù hợp.
+
+**Lớp 2 – AI Classification**
+
+Những nội dung vượt qua bước lọc sẽ được đưa vào AI để phân tích ngữ cảnh.
+
+AI hỗ trợ xác định:
+
+- Doanh nghiệp đang có loại nhu cầu nào?
+- Nhu cầu có liên quan đến đào tạo bên ngoài hay không?
+- Chủ đề đào tạo là gì?
+- Nội dung có thể hiện nhu cầu thực tế hay chỉ là tín hiệu gián tiếp?
+- Đâu là đoạn nội dung chứng minh cho nhận định?
+
+Kết quả AI phải tuân theo cấu trúc nhãn đã thống nhất trong T03 và T04.
+
+Nếu AI không được cấu hình hoặc gặp lỗi, hệ thống cần có phương án fallback phù hợp, không được tự tạo ra kết quả phân loại giả định.
+
+**Đầu vào:**
+- Nội dung văn bản đã làm sạch.
+- Business Taxonomy.
+- Topic Mapping.
+- Bộ quy tắc nhận diện.
+- AI Provider nếu được bật.
+
+**Đầu ra:**
+- Loại tín hiệu.
+- Loại nhu cầu.
+- Chủ đề liên quan.
+- Mức độ rõ ràng.
+- Đoạn bằng chứng.
+- URL nguồn.
+- Trạng thái phân loại.
+
+**Người phụ trách chính:** Hải.
+
+**Product/Business Owner:** Tuyển chịu trách nhiệm phê duyệt ý nghĩa nghiệp vụ của các nhãn và quy tắc phân loại.
+
+## 3.6. Scoring & Deduplication – Đánh giá và loại bỏ trùng lặp
+
+**Mục tiêu:** Xác định tín hiệu nào nên được ưu tiên và tránh ghi nhận cùng một thông tin nhiều lần.
+
+Sau khi nhận diện nhu cầu, hệ thống cần đánh giá chất lượng từng tín hiệu.
+
+Khung điểm nghiệp vụ dự kiến từ T01:
+
+| Tiêu chí | Trọng số |
+|---|---:|
+| Intent clarity – Độ rõ ràng của nhu cầu | 35 |
+| Topic fit – Mức độ phù hợp chủ đề | 20 |
+| Evidence quality – Chất lượng bằng chứng | 20 |
+| Freshness – Độ mới của thông tin | 15 |
+| Company fit – Mức độ phù hợp doanh nghiệp | 10 |
+| **Tổng** | **100** |
+
+Điểm số giúp sắp xếp thứ tự ưu tiên, không có nghĩa doanh nghiệp chắc chắn sẽ mua dịch vụ.
+
+### Deduplication
+
+Hệ thống cần phát hiện các trường hợp:
+
+- Một doanh nghiệp được tìm thấy từ nhiều truy vấn khác nhau.
+- Một URL được thu thập nhiều lần.
+- Một nội dung được đăng lại hoặc xuất hiện ở nhiều trang.
+- Một tín hiệu đã tồn tại nhưng được phát hiện lại trong lần quét tiếp theo.
+
+Cần phân biệt:
+
+- **Company deduplication:** Hai bản ghi thực chất là cùng một doanh nghiệp.
+- **Page deduplication:** Hai bản ghi thực chất là cùng một trang nội dung.
+- **Signal deduplication:** Hai bản ghi phản ánh cùng một tín hiệu nhu cầu.
+
+Một doanh nghiệp có thể có nhiều tín hiệu khác nhau. Vì vậy, không được gộp tất cả tín hiệu của một doanh nghiệp thành một bản ghi duy nhất.
+
+**Đầu vào:** Các tín hiệu đã được phân loại và bằng chứng tương ứng.
+
+**Đầu ra:**
+- Điểm ưu tiên.
+- Trạng thái trùng lặp.
+- Tín hiệu được giữ lại.
+- Thông tin liên kết với bản ghi đã tồn tại.
+
+**Người phụ trách:** Tuyển phụ trách chính sách nghiệp vụ và scoring; Hải phụ trách logic đánh giá chất lượng phân loại; Dũng phụ trách cơ chế lưu trữ và chống trùng ở database.
+
+## 3.7. Data Storage – Lưu trữ dữ liệu
+
+**Mục tiêu:** Lưu lại dữ liệu đã xử lý để có thể tra cứu, đánh giá và sử dụng trong các giai đoạn tiếp theo.
+
+Sellbird sử dụng một Supabase project riêng.
+
+Các nhóm dữ liệu dự kiến:
+
+| Nhóm dữ liệu | Nội dung |
+|---|---|
+| Companies | Thông tin doanh nghiệp |
+| Website Pages | Các trang website đã thu thập |
+| Training Signals | Các tín hiệu nhu cầu đào tạo |
+| Scan Runs | Lịch sử từng lần chạy pipeline |
+| Processing Logs | Trạng thái và lỗi trong quá trình xử lý |
+
+Các nhóm trên là mô hình dữ liệu ở mức khái niệm. Cấu trúc bảng, khóa chính, quan hệ và index sẽ được Dũng cụ thể hóa trong thiết kế database.
+
+Một số nguyên tắc:
+
+- Dữ liệu phải có khả năng truy xuất nguồn gốc.
+- Một doanh nghiệp có thể có nhiều trang và nhiều tín hiệu.
+- Lưu lại thời điểm phát hiện và thời điểm thu thập.
+- Có thể cập nhật thông tin cũ mà không tạo bản ghi trùng.
+- Lưu trạng thái xử lý để hỗ trợ chạy lại khi cần.
+
+**Người phụ trách chính:** Dũng.
+
+# 4. Luồng dữ liệu tổng thể
+
+Phần này mô tả một ví dụ xuyên suốt để mọi thành viên dễ hình dung cách dữ liệu đi qua hệ thống.
+
+Giả sử Sellbird tìm thấy doanh nghiệp ABC.
+
+### Bước 1: Phát hiện doanh nghiệp
+
+Search Provider trả về:
+
+```text
+Company: ABC
+Website: https://abc.vn
+```
+
+### Bước 2: Xác minh website
+
+Hệ thống kiểm tra và xác định `abc.vn` là website chính thức của ABC.
+
+Nếu không đủ cơ sở xác minh, doanh nghiệp không được đưa thẳng vào bước crawl như một website chính thức đã xác nhận.
+
+### Bước 3: Thu thập nội dung
+
+Crawler tìm thấy trang:
+
+```text
+https://abc.vn/news/ai-training
+```
+
+### Bước 4: Làm sạch nội dung
+
+Hệ thống trích xuất được:
+
+```text
+Title:
+AI Training Program
+
+Content:
+ABC is looking for an external training
+partner to improve AI capabilities
+among its employees.
+```
+
+### Bước 5: Phân loại tín hiệu
+
+Rules nhận diện các cụm từ liên quan đến:
+
+- External training partner.
+- AI capabilities.
+- Employees.
+
+AI tiếp tục phân tích ngữ cảnh và đưa ra kết quả:
+
+```text
+Company: ABC
+Intent: looking_for_provider
+Topic: AI
+Demand status: confirmed
+Evidence: Looking for an external training partner...
+```
+
+Đây là ví dụ minh họa cho kết quả phân loại, không phải cấu trúc JSON cuối cùng đã được chốt.
+
+### Bước 6: Chấm điểm và kiểm tra trùng lặp
+
+Hệ thống đánh giá tín hiệu theo bộ tiêu chí đã thống nhất, kiểm tra xem tín hiệu tương tự đã tồn tại chưa.
+
+### Bước 7: Lưu trữ
+
+Kết quả được lưu vào Supabase và liên kết với doanh nghiệp, trang nội dung và lần quét tương ứng.
+
+Khi hoàn thành, MCNA có thể xem được:
+
+- Doanh nghiệp nào được phát hiện?
+- Họ có tín hiệu nhu cầu gì?
+- Nhu cầu liên quan đến chủ đề nào?
+- Vì sao hệ thống đánh giá như vậy?
+- Bằng chứng nằm ở đâu?
+- Tín hiệu được phát hiện khi nào?
+
+# 5. Pipeline Orchestration – Điều phối hệ thống
+
+Các module ở trên cần một thành phần điều phối để thực hiện đúng thứ tự.
+
+Có thể hiểu Orchestrator là bộ phận quản lý toàn bộ quy trình.
+
+Nó chịu trách nhiệm:
+
+- Khởi tạo một lần chạy mới.
+- Gọi các module theo đúng trình tự.
+- Truyền dữ liệu giữa các module.
+- Ghi nhận trạng thái từng công đoạn.
+- Xử lý lỗi và retry.
+- Lưu checkpoint để có thể tiếp tục khi cần.
+- Tổng hợp kết quả của một lần chạy.
+
+## 5.1. Các trạng thái của một lần chạy
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| pending | Đang chờ xử lý |
+| running | Đang thực hiện |
+| completed | Hoàn thành |
+| partial | Hoàn thành một phần, có bước lỗi |
+| failed | Thất bại |
+
+Một lần chạy có thể xử lý hàng trăm doanh nghiệp. Nếu một website bị lỗi, không nên khiến toàn bộ pipeline dừng lại.
+
+## 5.2. Xử lý lỗi
+
+Một số tình huống dự kiến:
+
+| Tình huống | Hướng xử lý |
+|---|---|
+| Search Provider lỗi | Ghi log, retry theo giới hạn |
+| Website không truy cập được | Đánh dấu lỗi website, tiếp tục domain khác |
+| Website không có sitemap | Thử phương án khám phá URL thay thế trong giới hạn |
+| Trang không có nội dung phù hợp | Ghi nhận và bỏ qua phân loại sâu |
+| AI API lỗi | Retry có giới hạn, sau đó fallback theo chính sách |
+| Supabase lỗi | Ghi nhận lỗi và không đánh dấu dữ liệu đã lưu thành công |
+| Pipeline bị gián đoạn | Sử dụng checkpoint để chạy lại phần chưa hoàn thành |
+
+Không được retry vô hạn vì có thể làm tăng chi phí và gây quá tải.
+
+# 6. Cơ chế chạy hệ thống
+
+MVP dự kiến sử dụng GitHub Actions để khởi chạy pipeline.
+
+Có hai phương thức:
+
+**1. Manual Run**
+
+Thành viên có thể chủ động chạy hệ thống khi cần kiểm thử hoặc kiểm tra kết quả.
+
+**2. Scheduled Run**
+
+Hệ thống có thể chạy tự động theo lịch được cấu hình.
+
+Tuy nhiên, tần suất vận hành production chưa được quyết định. Tần suất sẽ được đánh giá sau MVP và đưa vào đề xuất báo giá.
+
+Một điểm cần lưu ý: GitHub Actions chỉ cung cấp môi trường thực thi theo từng lần chạy, không phải máy chủ hoạt động liên tục. Vì vậy, dữ liệu và trạng thái cần được lưu ở Supabase để không bị mất khi runner kết thúc.
+
+# 7. Phân chia trách nhiệm theo module
+
+| Module / Công việc | Owner | Phạm vi trách nhiệm |
+|---|---|---|
+| Company Discovery | Dũng | Search Provider, truy vấn tìm kiếm, chuẩn hóa doanh nghiệp |
+| Website Verification | Dũng | Xác minh domain và thông tin doanh nghiệp |
+| Website Crawler | Phước | Thu thập website, sitemap, robots và nội dung |
+| Content Processing | Phước | Làm sạch, chuẩn hóa và xử lý nội dung |
+| Demand Classification | Hải | Rules, AI classification, trích xuất bằng chứng |
+| Evaluation & Quality | Hải | Bộ dữ liệu đánh giá, đo lường chất lượng |
+| Scoring Policy | Tuyển | Tiêu chí và trọng số ưu tiên |
+| Business Taxonomy | Tuyển | Định nghĩa ý nghĩa nghiệp vụ của nhu cầu |
+| Topic Mapping | Tuyển | Định nghĩa chủ đề và quy tắc nghiệp vụ |
+| Pipeline Integration | Phước | Điều phối các bước xử lý và tích hợp module |
+| Supabase & Data Infrastructure | Dũng | Database, migration, upsert và lưu trữ |
+| Product Acceptance | Tuyển | Kiểm tra kết quả theo yêu cầu sản phẩm |
+
+Mỗi công việc có một Owner chịu trách nhiệm chính. Các thành viên khác có thể hỗ trợ hoặc review nhưng không làm thay đổi quyền sở hữu công việc.
+
+# 8. Các nguyên tắc dữ liệu cần thống nhất
+
+Để các module có thể tích hợp với nhau, team cần tuân thủ một số quy tắc chung.
+
+## 8.1. Company là đối tượng trung tâm
+
+Mỗi doanh nghiệp cần có một định danh ổn định.
+
+Một doanh nghiệp có thể:
+
+- Có nhiều website hoặc domain liên quan.
+- Có nhiều trang nội dung.
+- Có nhiều tín hiệu nhu cầu.
+- Xuất hiện trong nhiều lần quét.
+
+Không nên tạo một doanh nghiệp mới chỉ vì Search Provider trả về một URL khác.
+
+## 8.2. Page và Signal phải tách biệt
+
+Một trang website không đồng nghĩa với một tín hiệu nhu cầu.
+
+Ví dụ, một trang giới thiệu doanh nghiệp có thể không chứa tín hiệu đào tạo nào. Một trang tin tức khác có thể chứa nhiều tín hiệu khác nhau.
+
+Do đó:
+
+- Page lưu thông tin về nội dung nguồn.
+- Signal lưu thông tin về nhu cầu được phát hiện từ nội dung đó.
+
+## 8.3. Mọi Signal phải có Evidence
+
+Một tín hiệu được hệ thống ghi nhận cần có:
+
+- URL nguồn.
+- Nội dung trích dẫn.
+- Thời điểm thu thập.
+- Thông tin doanh nghiệp liên quan.
+- Kết quả phân loại.
+
+Nếu không có bằng chứng đủ rõ, hệ thống cần đánh dấu tín hiệu ở mức chưa chắc chắn hoặc không ghi nhận là nhu cầu đã xác nhận.
+
+## 8.4. Phân biệt điểm số và trạng thái nhu cầu
+
+Hai thông tin này không thay thế cho nhau.
+
+Ví dụ:
+
+- Một tín hiệu có điểm 85 nhưng chỉ là tín hiệu gián tiếp.
+- Một tín hiệu có điểm 65 nhưng thể hiện rõ doanh nghiệp đang tìm đơn vị đào tạo.
+
+Điểm số dùng để sắp xếp ưu tiên; trạng thái nhu cầu dùng để diễn tả bản chất của tín hiệu.
+
+## 8.5. Không ghi đè mất lịch sử
+
+Khi doanh nghiệp có tín hiệu mới, hệ thống cần lưu được lịch sử phát hiện.
+
+Không nên cập nhật một tín hiệu cũ thành tín hiệu mới nếu hai thông tin phản ánh hai sự kiện khác nhau.
+
+# 9. Công nghệ và thành phần dự kiến
+
+| Thành phần | Công nghệ / phương án | Ghi chú |
+|---|---|---|
+| Ngôn ngữ phát triển | Python | Tận dụng codebase hiện có |
+| Company Discovery | Search Provider | Serper hoặc provider khác sau khi đánh giá |
+| Website Crawling | Python crawler | Tận dụng và điều chỉnh module hiện có |
+| Content Processing | Python | Làm sạch và chuẩn hóa nội dung |
+| Rule-based Detection | Python Rules Engine | Xây dựng baseline |
+| AI Classification | AI API | Thử nghiệm theo hướng Hybrid |
+| Database | Supabase | Project riêng cho Sellbird |
+| Scheduling | GitHub Actions | Manual và scheduled run |
+| Version Control | GitHub | Quản lý code và workflow |
+
+Đây là danh sách công nghệ định hướng cho MVP, không phải quyết định khóa cứng mọi thư viện và nhà cung cấp.
+
+Các lựa chọn cụ thể cần được kiểm tra về chi phí, giới hạn sử dụng, khả năng tích hợp và độ ổn định.
+
+# 10. Những gì nằm ngoài kiến trúc MVP
+
+Để tránh mở rộng phạm vi không cần thiết, các thành phần sau chưa nằm trong pipeline MVP:
+
+- Facebook và LinkedIn collectors.
+- Social listening.
+- Telegram notification.
+- Dashboard.
+- CRM integration.
+- Email outreach.
+- MCP Server.
+- Contact enrichment.
+
+Các thành phần này không được tự ý đưa vào pipeline chính khi chưa có quyết định mở rộng phạm vi.
+
+# 11. Những nội dung cần team review
+
+Trước khi khóa T02, team cần xác nhận:
+
+| Nội dung | Người xác nhận | Kết quả cần có |
+|---|---|---|
+| Search Provider và cách tìm doanh nghiệp | Dũng | Phương án khả thi và giới hạn sử dụng |
+| Cách xác minh website | Dũng + Phước | Quy tắc nhận diện website chính thức |
+| Giới hạn crawl | Phước | Số trang/domain, timeout, rate limit |
+| Quy tắc làm sạch nội dung | Phước | Input/output thống nhất |
+| Classification input/output | Hải + Phước | Data contract giữa crawler và classifier |
+| Taxonomy và topic mapping | Tuyển | Định nghĩa nghiệp vụ được thống nhất |
+| AI Classification | Hải | Phương án thử nghiệm Hybrid |
+| Scoring | Tuyển + Hải | Quy tắc và cách đánh giá |
+| Database | Dũng | Schema và quan hệ dữ liệu |
+| Pipeline orchestration | Phước | Luồng chạy, retry và checkpoint |
+
+Các giới hạn kỹ thuật có thể bắt đầu bằng giá trị đề xuất từ Owner, sau đó điều chỉnh khi thử nghiệm. Không cần chờ mọi thông số hoàn hảo mới bắt đầu xây dựng.
+
+# 12. Tiêu chí hoàn thành T02
+
+T02 được xem là hoàn thành khi:
+
+- [ ] Cả team hiểu được kiến trúc tổng thể của Sellbird.
+- [ ] Các module và trách nhiệm của từng module được xác định.
+- [ ] Luồng dữ liệu từ Discovery đến Storage được thống nhất.
+- [ ] Đầu vào và đầu ra của các module quan trọng được mô tả.
+- [ ] Phân biệt rõ Company, Website Page và Training Signal.
+- [ ] Quy tắc lưu bằng chứng được thống nhất.
+- [ ] Có nguyên tắc xử lý lỗi, retry và chạy lại.
+- [ ] Các thành viên xác nhận phạm vi công việc của mình.
+- [ ] Những nội dung kỹ thuật còn mở được chuyển thành task triển khai cụ thể.
+
+
+
+---
+
+# 13. TEAM CHECKLIST – HOÀN THIỆN TÀI LIỆU T02
+
+## 13.1. Hướng dẫn sử dụng
+
+**Đây là checklist để cả team phối hợp hoàn thiện chính tài liệu T02 này.**
+
+Quy định cập nhật:
+
+- Mọi người trực tiếp đọc, review và bổ sung nội dung vào chính tài liệu T02 này.
+- **Không tạo tài liệu mới, không tạo bản T02 riêng, không đổi tên file.**
+- Khi hoàn thành một công việc, chỉ cần tick `[x]` vào checkbox tương ứng.
+- Nếu phát hiện nội dung chưa chính xác hoặc chưa đầy đủ, hãy chỉnh sửa và bổ sung trực tiếp vào đúng mục trong tài liệu.
+- Nếu có vấn đề chưa thống nhất, ghi chú ngay tại mục liên quan và đánh dấu `[!]`.
+- Không tự ý thay đổi các quyết định đã được thống nhất trong T01.
+- Các đề xuất thay đổi về nghiệp vụ cần được Tuyển xác nhận trước khi đưa vào tài liệu chính thức.
+
+Quy ước trạng thái:
+
+- `[ ]` Chưa thực hiện.
+- `[x]` Đã hoàn thành.
+- `[!]` Đang vướng mắc / cần team thống nhất.
+
+## 13.2. Dũng – Discovery & Data Infrastructure
+
+- [ ] Review luồng Company Discovery trong kiến trúc.
+- [ ] Xác nhận phương án Search Provider có thể sử dụng.
+- [ ] Xác nhận cách tìm kiếm và xác minh website doanh nghiệp Việt Nam.
+- [ ] Review yêu cầu dữ liệu đầu ra của Company Discovery.
+- [ ] Đề xuất cấu trúc dữ liệu doanh nghiệp cần lưu trong Supabase.
+- [ ] Review phương án lưu trữ và quản lý dữ liệu.
+- [ ] Liệt kê những điểm chưa rõ hoặc chưa khả thi về hạ tầng.
+- [ ] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+
+## 13.3. Phước – Crawler & Pipeline Engineering
+
+- [ ] Review luồng Website Verification và Website Crawling.
+- [ ] Xác nhận khả năng tái sử dụng các module crawler hiện có trong Sellbird.
+- [ ] Đề xuất cách tìm và ưu tiên các trang có thông tin về đào tạo.
+- [ ] Review luồng Content Processing.
+- [ ] Xác định dữ liệu đầu vào và đầu ra giữa các bước xử lý.
+- [ ] Review phương án Pipeline Orchestration.
+- [ ] Đề xuất cách xử lý lỗi, retry và checkpoint.
+- [ ] Liệt kê những điểm chưa rõ hoặc chưa khả thi về kỹ thuật.
+- [ ] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+
+## 13.4. Hải – AI Detection & Data Quality
+
+- [ ] Review luồng Demand Detection.
+- [ ] Kiểm tra khả năng chuyển Business Taxonomy thành các nhãn phân loại kỹ thuật.
+- [ ] Đề xuất đầu vào và đầu ra của Classification Module.
+- [ ] Làm rõ phần nào sử dụng Rule-based, phần nào sử dụng AI.
+- [ ] Đề xuất cách trích xuất và xác thực Evidence.
+- [ ] Review cách đánh giá chất lượng kết quả phân loại.
+- [ ] Liệt kê những điểm chưa rõ hoặc chưa khả thi về mặt phân loại dữ liệu.
+- [ ] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+
+## 13.5. Tuyển – Product/Business Owner (PIC)
+
+- [ ] Review tổng thể kiến trúc và luồng dữ liệu.
+- [ ] Kiểm tra kiến trúc có đáp ứng phạm vi đã chốt trong T01 không.
+- [ ] Kiểm tra ranh giới giữa các module có rõ ràng không.
+- [ ] Xác nhận trách nhiệm của từng module.
+- [ ] Review luồng Demand Detection và Scoring dưới góc độ nghiệp vụ.
+- [ ] Tổng hợp các vấn đề team đưa ra.
+- [ ] Chốt những quyết định nghiệp vụ còn mở.
+- [ ] Hoàn thiện T02 V1.0 sau khi các thành viên đã review và bổ sung.
+- [ ] Xác nhận tài liệu đáp ứng tiêu chí hoàn thành T02.
+
+## 13.6. Quy trình hoàn thiện và chốt T02
+
+| Giai đoạn | Người phụ trách | Kết quả cần có |
+|---|---|---|
+| 1. Review chuyên môn | Dũng, Phước, Hải | Ý kiến và đề xuất chỉnh sửa |
+| 2. Bổ sung nội dung | Từng Owner | Các phần kiến trúc được xác nhận |
+| 3. Xử lý vấn đề còn mở | Cả team, Tuyển điều phối | Các quyết định được thống nhất |
+| 4. Hoàn thiện tài liệu | Tuyển | T02 V1.0 hoàn chỉnh |
+| 5. Xác nhận | Cả 4 thành viên | Team sign-off |
+
+## 13.7. Điều kiện hoàn thành T02
+
+T02 được xem là hoàn thành khi:
+
+- [ ] Kiến trúc tổng thể được cả team thống nhất.
+- [ ] Trách nhiệm và phạm vi của từng module được xác định rõ.
+- [ ] Luồng dữ liệu giữa các module được thống nhất.
+- [ ] Đầu vào và đầu ra của các module quan trọng được xác định.
+- [ ] Phương án lưu trữ dữ liệu và vận hành được thống nhất ở mức thiết kế.
+- [ ] Các vấn đề kỹ thuật quan trọng đã được giải quyết hoặc ghi nhận rõ hướng xử lý.
+- [ ] Các quyết định nghiệp vụ phù hợp với T01.
+- [ ] Tuyển xác nhận bản T02 hoàn chỉnh.
+- [ ] Cả 4 thành viên xác nhận đã review tài liệu.
+
+**Lưu ý:** Hoàn thành T02 không đồng nghĩa với việc đã code xong hệ thống. Đây là mốc hoàn thiện tài liệu thiết kế kiến trúc và thống nhất cách team sẽ triển khai MVP ở các giai đoạn tiếp theo.
+
+---
+
+**TEAM CONFIRMATION**
+
+| Thành viên | Vai trò | Xác nhận |
+|---|---|---|
+| Dũng | Discovery & Data Infrastructure | [ ] |
+| Phước | Crawler & Pipeline Engineering | [ ] |
+| Hải | AI Detection & Data Quality | [ ] |
+| Tuyển | Product/Business Owner – PIC | [ ] |
+---
+
+
+**Tài liệu phụ trách:** Tuyển – Product/Business Owner  
+**Phiên bản:** V1.0  
+**Trạng thái:** Draft – Chờ team review và thống nhất.
+
+
