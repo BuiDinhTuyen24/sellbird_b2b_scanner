@@ -497,6 +497,29 @@ Các chỉ số cần theo dõi:
 | Dữ liệu bị trùng | Kiểm tra khóa định danh và cơ chế upsert |
 | Phân loại sai | Lưu trường hợp lỗi, đưa vào tập đánh giá và điều chỉnh quy tắc |
 
+### 9.4. Rà soát kỹ thuật từ Crawler và Pipeline Engineering (Phước)
+
+- **Rà soát Giai đoạn 2 (Crawling & Content Processing) và Giai đoạn 5 (Orchestration):**
+  - Thứ tự triển khai hợp lý; GĐ 2 có thể triển khai song song với phần Discovery (GĐ 1) trên tập website doanh nghiệp Việt Nam mẫu trước khi kết nối hoàn chỉnh với Supabase.
+  - Đề xuất bổ sung nhóm trang **Thông báo / Mua sắm / Mời thầu** (`/thong-bao`, `/moi-thau`, `/tender`, `/rfp`) vào danh sách trang ưu tiên ở GĐ 2 để đồng bộ với T02.
+- **Xác nhận khả năng tái sử dụng module trong `upstream/sellbird/`:**
+  - Tái sử dụng trực tiếp `public_http.py` (`PublicHTTPTransport`, `public_http_client`, `UnsafeURLError`) để đáp ứng đầy đủ kiểm thử an toàn SSRF và redirect tại mục 7.4.
+  - Tái sử dụng chọn lọc helper từ `collectors/discover.py` (`normalize_domain`, `is_junk`, `name_matches_domain`, `site_name_from_html`) và `collectors/profile.py` (`_resolve_site`, `looks_like_challenge`, `_strip_code`, `_text`, `_page_title`, `_page_date`, `fold_accents`, `nfc`).
+  - Không dùng nguyên khối `ProfileCollector` (có `detect_people` ngoài phạm vi T01 và phụ thuộc SQLite cũ); không sử dụng `ats.py`, `startups.py`, `recommended.py`.
+  - Viết mới: kiểm tra `robots.txt`, phân tích `sitemap.xml`, bounded same-domain crawler, content cleaner và pipeline orchestrator (checkpoint/retry/idempotency).
+- **Rà soát kế hoạch kiểm thử (Mục 7) và xử lý sự cố (Mục 9.3):**
+  - Với kiểm thử đơn vị (mục 7.1), sử dụng bộ HTML fixture lưu sẵn (saved HTML fixtures) để kiểm thử trích xuất nội dung, `published_at`, phát hiện challenge và chống SSRF ổn định, không phụ thuộc mạng ngoài.
+  - Bổ sung nguyên tắc xử lý sự cố: chỉ retry tối đa 2–3 lần có exponential backoff cho lỗi tạm thời (`Timeout`, lỗi mạng, `429`, `5xx`); **không retry** cho `403`, `404`, `410`, `UnsafeURLError`, login wall hoặc CAPTCHA.
+- **Xác nhận khả năng triển khai GitHub Actions:**
+  - Khả thi hoàn toàn cho MVP với Python và HTTP tĩnh (`httpx`) ở cả 2 chế độ chạy thủ công (`workflow_dispatch`) và chạy định kỳ (`schedule`).
+  - Cần cấu hình `timeout-minutes` phù hợp, giới hạn quy mô batch mỗi lần chạy để tránh quá thời gian runner và lưu toàn bộ checkpoint/lịch sử chạy trên Supabase.
+- **Rà soát điều kiện nghiệm thu kỹ thuật (Mục 8.1, 8.3):**
+  - Các điều kiện chức năng và vận hành đều khả thi theo kiến trúc T02; cần phối hợp Dũng hoàn tất schema checkpoint và cấu hình GitHub Actions Secrets trước GĐ 5.
+
+**Điểm `[!]` cần team xác nhận trong T06:**
+- `[!]` **(Tuyển & Dũng):** Chốt quy mô batch mục tiêu cho mỗi lần chạy GitHub Actions trong MVP (đề xuất 30–50 doanh nghiệp/batch với `MAX_PAGES_PER_DOMAIN = 15–20`) và mốc cấu hình Supabase + GitHub Actions Secrets.
+- `[!]` **(Tuyển):** Đồng bộ `README.md` mục 6 (đang ghi Railway) với `T01`/`T02`/`T06` (MVP dùng GitHub Actions + Supabase Free; Railway là phương án mở rộng sau MVP).
+
 ## 10. Chi phí và phương án mở rộng
 
 ### 10.1. Nguyên tắc ngân sách
@@ -566,12 +589,16 @@ Mỗi phương án cần có:
 
 ### Phước – Phụ trách Crawler và Kỹ thuật Pipeline
 
-- [ ] Rà soát các giai đoạn Crawling, Content Processing và Orchestration.
-- [ ] Xác nhận khả năng tái sử dụng các module trong repository hiện tại.
-- [ ] Rà soát kế hoạch kiểm thử và xử lý sự cố.
-- [ ] Xác nhận khả năng triển khai GitHub Actions.
-- [ ] Rà soát điều kiện nghiệm thu kỹ thuật.
-- [ ] Bổ sung nhận xét trực tiếp vào T06 gốc.
+- [x] Rà soát các giai đoạn Crawling, Content Processing và Orchestration.
+- [x] Xác nhận khả năng tái sử dụng các module trong repository hiện tại.
+- [x] Rà soát kế hoạch kiểm thử và xử lý sự cố.
+- [x] Xác nhận khả năng triển khai GitHub Actions.
+- [x] Rà soát điều kiện nghiệm thu kỹ thuật.
+- [x] Bổ sung nhận xét trực tiếp vào T06 gốc.
+
+**Các điểm `[!]` Phước ghi nhận trong T06 (Mục 9.4) đang chờ chốt:**
+1. `[!]` **(Tuyển & Dũng)** Chốt quy mô batch cho mỗi lần chạy GitHub Actions trong MVP (đề xuất 30–50 doanh nghiệp/batch) và mốc cấu hình Supabase + Secrets.
+2. `[!]` **(Tuyển)** Đồng bộ `README.md` mục 6 (Railway vs GitHub Actions + Supabase Free) cho khớp với `T06`.
 
 ### Hải – Phụ trách AI Detection và Chất lượng dữ liệu
 
