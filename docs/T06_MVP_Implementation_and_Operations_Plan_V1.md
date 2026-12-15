@@ -1,0 +1,616 @@
+# T06 – KẾ HOẠCH TRIỂN KHAI VÀ VẬN HÀNH MVP
+
+**Mã tài liệu:** T06  
+**Phiên bản:** V1.0  
+**Trạng thái:** Hoàn thành bản dự thảo của PIC – Chờ nhóm rà soát  
+**Dự án:** Sellbird B2B Training Demand Radar  
+**Người phụ trách:** Tuyển – Phụ trách sản phẩm và nghiệp vụ  
+**Tài liệu liên quan:** T01, T02, T03, T04, T05.
+
+---
+
+## 1. Mục đích
+
+T06 xác định kế hoạch triển khai hệ thống Sellbird B2B Training Demand Radar từ thiết kế đến khi hoàn thành MVP và đưa vào vận hành thử nghiệm.
+
+Tài liệu này nhằm:
+
+- Chuyển kiến trúc hệ thống tại T02 thành các hạng mục triển khai cụ thể.
+- Phân công trách nhiệm rõ ràng cho bốn thành viên.
+- Xác định thứ tự triển khai và các mốc phụ thuộc.
+- Quy định cách kiểm thử và đánh giá chất lượng.
+- Xác định điều kiện nghiệm thu MVP.
+- Xây dựng phương án vận hành, theo dõi lỗi và bảo trì.
+- Tạo cơ sở đánh giá chi phí và đề xuất phương án vận hành sau giai đoạn MVP.
+
+T06 không thay thế các quyết định nghiệp vụ tại T01, T03, T04 và T05. Mọi thay đổi trong quá trình triển khai phải được đối chiếu với các tài liệu này.
+
+## 2. Phạm vi triển khai MVP
+
+### 2.1. Các chức năng thuộc MVP
+
+| Hạng mục | Nội dung |
+|---|---|
+| Company Discovery | Tìm kiếm doanh nghiệp tiềm năng thông qua nhà cung cấp tìm kiếm |
+| Company Verification | Xác minh doanh nghiệp và website chính thức tại Việt Nam |
+| Website Crawling | Thu thập nội dung công khai từ website chính thức |
+| Content Processing | Làm sạch, chuẩn hóa và trích xuất nội dung |
+| Demand Detection | Phát hiện tín hiệu nhu cầu đào tạo Data, AI và các chủ đề được phê duyệt |
+| Classification | Phân loại ý định, trạng thái, vai trò và mức độ nhu cầu theo T03 |
+| Scoring | Chấm điểm và xếp thứ tự ưu tiên theo T05 |
+| Deduplication | Phát hiện và xử lý dữ liệu trùng lặp |
+| Data Persistence | Lưu doanh nghiệp, tín hiệu, bằng chứng và kết quả xử lý vào Supabase |
+| Orchestration | Điều phối các bước xử lý và quản lý lỗi |
+| Scheduling | Tự động chạy theo lịch bằng GitHub Actions |
+| Monitoring | Theo dõi trạng thái chạy, lỗi và chất lượng dữ liệu |
+
+### 2.2. Những hạng mục chưa thuộc MVP
+
+Các chức năng sau chưa được triển khai trong phạm vi MVP:
+
+- Dashboard trực quan.
+- Gửi thông báo qua Telegram.
+- MCP Server và tích hợp với AI Assistant.
+- CRM và quản lý quy trình bán hàng.
+- Tìm kiếm thông tin liên hệ cá nhân.
+- Gửi email hoặc tiếp cận doanh nghiệp tự động.
+- Thu thập nội dung từ Facebook, LinkedIn và các nền tảng mạng xã hội.
+- Xây dựng hệ thống phân tích thị trường nâng cao.
+
+Các hạng mục này chỉ được xem xét sau khi MVP chứng minh được khả năng phát hiện nhu cầu đào tạo có chất lượng.
+
+## 3. Nguyên tắc triển khai
+
+1. **Triển khai theo từng giai đoạn:** Không xây dựng toàn bộ hệ thống cùng lúc khi các thành phần nền tảng chưa ổn định.
+2. **Ưu tiên chức năng cốt lõi:** Tập trung vào phát hiện đúng nhu cầu đào tạo thay vì mở rộng quá nhiều tính năng.
+3. **Tái sử dụng có chọn lọc:** Tận dụng các thành phần phù hợp từ repository Sellbird hiện có, không mặc định toàn bộ hệ thống cũ đã đáp ứng yêu cầu mới.
+4. **Tách biệt dữ liệu:** Sellbird sử dụng dự án Supabase riêng, không dùng chung cơ sở dữ liệu MCNA Radar Leads.
+5. **Ưu tiên giải pháp chi phí thấp:** Sử dụng Supabase Free cho MVP và đánh giá chi phí dịch vụ trả phí trước khi đề xuất mở rộng.
+6. **AI theo hướng kết hợp:** Sử dụng quy tắc cố định cho các bước có thể xác định rõ; chỉ dùng AI API cho những tác vụ thực sự cần hiểu ngữ cảnh.
+7. **Có thể kiểm tra và truy xuất:** Mọi tín hiệu phải có bằng chứng, nguồn và lịch sử xử lý.
+8. **Không tự động tiếp cận khách hàng:** MVP chỉ phát hiện và lưu trữ tín hiệu, không thực hiện hoạt động bán hàng.
+
+## 4. Các giai đoạn triển khai
+
+### Giai đoạn 0 – Hoàn thiện tài liệu và thống nhất thiết kế
+
+**Mục tiêu:** Hoàn thiện cơ sở nghiệp vụ và kỹ thuật trước khi triển khai hệ thống.
+
+Công việc:
+
+- [ ] Hoàn thiện và xác nhận T01 – Phạm vi dự án.
+- [ ] Hoàn thiện và xác nhận T02 – Kiến trúc hệ thống.
+- [ ] Hoàn thiện và xác nhận T03 – Phân loại nhu cầu.
+- [ ] Hoàn thiện và xác nhận T04 – Chủ đề và quy tắc loại trừ.
+- [ ] Hoàn thiện và xác nhận T05 – Khung chấm điểm.
+- [ ] Hoàn thiện và xác nhận T06 – Kế hoạch triển khai.
+- [ ] Thống nhất các quyết định còn mở.
+- [ ] Xác nhận phạm vi MVP trước khi bắt đầu triển khai chính thức.
+
+**Điều kiện hoàn thành:** Nhóm thống nhất tài liệu thiết kế và không còn mâu thuẫn lớn giữa các tài liệu.
+
+### Giai đoạn 1 – Discovery và nền tảng dữ liệu
+
+**Mục tiêu:** Xây dựng khả năng tìm kiếm doanh nghiệp và lưu trữ dữ liệu.
+
+Công việc:
+
+- [ ] Kiểm tra và lựa chọn nhà cung cấp tìm kiếm phù hợp.
+- [ ] Xây dựng bộ truy vấn tìm kiếm doanh nghiệp tại Việt Nam.
+- [ ] Thu thập tên doanh nghiệp và tên miền ứng viên.
+- [ ] Chuẩn hóa tên doanh nghiệp và tên miền.
+- [ ] Xác minh website chính thức.
+- [ ] Xây dựng cấu trúc bảng và quan hệ dữ liệu trong Supabase.
+- [ ] Xây dựng cơ chế lưu dữ liệu và cập nhật dữ liệu.
+- [ ] Kiểm thử khả năng xử lý doanh nghiệp trùng lặp.
+
+**Đầu ra:**
+
+- Danh sách doanh nghiệp được phát hiện.
+- Danh sách website đã xác minh.
+- Cơ sở dữ liệu doanh nghiệp ban đầu.
+- Cơ chế lưu trữ và cập nhật dữ liệu.
+
+**Điều kiện hoàn thành:** Có thể tìm kiếm, xác minh và lưu doanh nghiệp vào Supabase một cách nhất quán.
+
+### Giai đoạn 2 – Website Crawling và Content Processing
+
+**Mục tiêu:** Thu thập nội dung công khai từ website chính thức của doanh nghiệp.
+
+Công việc:
+
+- [ ] Kiểm tra khả năng tái sử dụng crawler hiện có.
+- [ ] Xây dựng quy trình kiểm tra robots.txt.
+- [ ] Thu thập sitemap.xml khi có.
+- [ ] Xác định các trang nội dung cần ưu tiên.
+- [ ] Thu thập nội dung từ các trang phù hợp.
+- [ ] Trích xuất tiêu đề và nội dung chính.
+- [ ] Trích xuất ngày đăng nếu có.
+- [ ] Làm sạch và chuẩn hóa nội dung.
+- [ ] Lưu URL nguồn và thông tin truy xuất.
+- [ ] Xử lý lỗi truy cập, timeout và giới hạn thu thập.
+
+Những nhóm trang cần ưu tiên:
+
+- Giới thiệu doanh nghiệp.
+- Tin tức và bài viết.
+- Tuyển dụng.
+- Đào tạo và học viện nội bộ.
+- Hội thảo và sự kiện.
+- Hợp tác và phát triển đối tác.
+
+**Đầu ra:**
+
+- Nội dung website đã thu thập.
+- Dữ liệu nội dung đã chuẩn hóa.
+- Thông tin nguồn và bằng chứng có thể truy xuất.
+
+**Điều kiện hoàn thành:** Crawler thu thập được nội dung hợp lệ, không vượt phạm vi website công khai và bảo đảm khả năng truy xuất nguồn.
+
+### Giai đoạn 3 – Demand Detection và Classification
+
+**Mục tiêu:** Xác định nội dung nào thực sự thể hiện nhu cầu đào tạo của doanh nghiệp.
+
+Công việc:
+
+- [ ] Xây dựng bộ quy tắc nhận diện từ khóa và ngữ cảnh.
+- [ ] Ánh xạ nội dung với taxonomy tại T03.
+- [ ] Ánh xạ chủ đề với danh sách được phê duyệt tại T04.
+- [ ] Phân loại intent.
+- [ ] Phân loại demand status.
+- [ ] Xác định business role.
+- [ ] Xác định demand qualification.
+- [ ] Trích xuất bằng chứng cụ thể.
+- [ ] Kiểm tra tính nhất quán giữa kết quả phân loại và bằng chứng.
+- [ ] Xử lý các trường hợp không đủ thông tin.
+
+**Định hướng kết hợp quy tắc và AI:**
+
+- Quy tắc cố định: lọc nội dung không liên quan, nhận diện mẫu rõ ràng và kiểm tra điều kiện bắt buộc.
+- AI API (nếu được phê duyệt và chứng minh cần thiết): hỗ trợ hiểu ngữ cảnh, phân loại các trường hợp phức tạp và trích xuất thông tin có cấu trúc.
+- Kiểm tra sau phân loại: xác minh bằng chứng phải thực sự tồn tại trong nội dung nguồn.
+
+**Đầu ra:**
+
+- Danh sách tín hiệu nhu cầu.
+- Nhãn phân loại theo T03.
+- Chủ đề theo T04.
+- Bằng chứng và đường dẫn nguồn.
+
+**Điều kiện hoàn thành:** Hệ thống phân biệt được nhu cầu đào tạo bên ngoài, nhu cầu nội bộ, tín hiệu gián tiếp và nội dung không liên quan.
+
+### Giai đoạn 4 – Scoring và Deduplication
+
+**Mục tiêu:** Chấm điểm và xác định mức ưu tiên cho từng tín hiệu.
+
+Công việc:
+
+- [ ] Triển khai các tiêu chí chấm điểm theo T05.
+- [ ] Tính điểm mức độ rõ ràng của nhu cầu.
+- [ ] Tính điểm phù hợp chủ đề.
+- [ ] Tính điểm chất lượng bằng chứng.
+- [ ] Tính điểm tính mới.
+- [ ] Tính điểm phù hợp doanh nghiệp.
+- [ ] Tính tổng điểm và mức ưu tiên.
+- [ ] Áp dụng các điều kiện loại trừ.
+- [ ] Xử lý tín hiệu trùng lặp.
+- [ ] Lưu giải thích điểm số và phiên bản quy tắc.
+
+**Đầu ra:**
+
+- Tín hiệu đã được chấm điểm.
+- Mức ưu tiên của từng tín hiệu.
+- Lý do chấm điểm và loại trừ.
+- Dữ liệu đã xử lý trùng lặp.
+
+**Điều kiện hoàn thành:** Có thể truy xuất điểm thành phần, tổng điểm và lý do của từng tín hiệu.
+
+### Giai đoạn 5 – Orchestration và tự động hóa
+
+**Mục tiêu:** Kết nối các thành phần thành một quy trình xử lý hoàn chỉnh.
+
+Công việc:
+
+- [ ] Xây dựng luồng chạy từ Discovery đến lưu kết quả.
+- [ ] Tích hợp các module vào pipeline.
+- [ ] Xây dựng cơ chế checkpoint.
+- [ ] Xử lý retry khi có lỗi tạm thời.
+- [ ] Đảm bảo chạy lại không tạo dữ liệu trùng.
+- [ ] Lưu lịch sử các lần chạy.
+- [ ] Cấu hình GitHub Actions.
+- [ ] Cấu hình biến môi trường và secrets.
+- [ ] Thiết lập chạy thủ công.
+- [ ] Thiết lập lịch chạy tự động sau khi được thống nhất.
+- [ ] Kiểm tra khả năng phục hồi khi pipeline bị gián đoạn.
+
+**Đầu ra:**
+
+- Pipeline hoạt động xuyên suốt.
+- Quy trình chạy tự động.
+- Cơ chế lưu trạng thái và xử lý lỗi.
+
+**Điều kiện hoàn thành:** Có thể chạy toàn bộ quy trình từ đầu đến cuối bằng thao tác thủ công và lịch tự động.
+
+### Giai đoạn 6 – Kiểm thử và nghiệm thu MVP
+
+**Mục tiêu:** Xác nhận hệ thống đáp ứng yêu cầu nghiệp vụ và kỹ thuật.
+
+Công việc:
+
+- [ ] Kiểm thử từng module.
+- [ ] Kiểm thử tích hợp toàn bộ pipeline.
+- [ ] Kiểm thử các trường hợp doanh nghiệp trùng lặp.
+- [ ] Kiểm thử nội dung không liên quan.
+- [ ] Kiểm thử các loại nhu cầu khác nhau.
+- [ ] Kiểm thử tín hiệu có ngày đăng và không có ngày đăng.
+- [ ] Kiểm thử website không truy cập được.
+- [ ] Kiểm thử lỗi API và lỗi kết nối Supabase.
+- [ ] Kiểm thử chạy lại pipeline.
+- [ ] Kiểm tra bằng chứng và URL nguồn.
+- [ ] Đánh giá kết quả trên tập dữ liệu kiểm tra thủ công.
+- [ ] Ghi nhận lỗi và xử lý các lỗi nghiêm trọng.
+
+**Đầu ra:**
+
+- Kết quả kiểm thử.
+- Danh sách lỗi và tình trạng xử lý.
+- Báo cáo chất lượng dữ liệu.
+- Kết quả nghiệm thu MVP.
+
+### Giai đoạn 7 – Chạy thử và đánh giá vận hành
+
+**Mục tiêu:** Đưa MVP vào chạy thử với dữ liệu thực tế có kiểm soát.
+
+Công việc:
+
+- [ ] Chọn tập doanh nghiệp thử nghiệm ban đầu.
+- [ ] Thực hiện một số lần chạy thực tế.
+- [ ] Theo dõi tỷ lệ website truy cập thành công.
+- [ ] Theo dõi số lượng nội dung thu thập được.
+- [ ] Theo dõi số tín hiệu được phát hiện.
+- [ ] Kiểm tra thủ công các tín hiệu ưu tiên cao.
+- [ ] Đánh giá tỷ lệ tín hiệu sai.
+- [ ] Đánh giá chi phí tìm kiếm, thu thập và xử lý.
+- [ ] Đề xuất tần suất chạy phù hợp.
+- [ ] Tổng hợp các vấn đề cần cải thiện trước khi mở rộng.
+
+**Điều kiện hoàn thành:** Nhóm có đủ dữ liệu thực tế để đánh giá chất lượng, chi phí và khả năng duy trì hệ thống.
+
+## 5. Phân công trách nhiệm
+
+Mỗi hạng mục có một người chịu trách nhiệm chính. Các thành viên khác có thể phối hợp hoặc rà soát nhưng không thay đổi quyền sở hữu công việc.
+
+### 5.1. Dũng – Phụ trách Discovery và Hạ tầng dữ liệu
+
+Phạm vi trách nhiệm:
+
+- Tìm hiểu, kiểm thử và lựa chọn nhà cung cấp tìm kiếm.
+- Xây dựng chiến lược truy vấn tìm kiếm doanh nghiệp.
+- Chuẩn hóa thông tin doanh nghiệp và tên miền.
+- Xây dựng schema, migration và index Supabase.
+- Triển khai lưu trữ và cập nhật dữ liệu.
+- Cấu hình kết nối và secrets cần thiết.
+- Phối hợp thiết lập hạ tầng GitHub Actions.
+- Đảm bảo dữ liệu có thể truy xuất và cập nhật nhất quán.
+
+**Đầu ra chịu trách nhiệm:** Company Discovery, Company Data, Supabase và hạ tầng liên quan.
+
+### 5.2. Phước – Phụ trách Crawler và Kỹ thuật Pipeline
+
+Phạm vi trách nhiệm:
+
+- Đánh giá và tái sử dụng crawler hiện có.
+- Xây dựng cơ chế thu thập website chính thức.
+- Xử lý robots.txt và sitemap.
+- Trích xuất nội dung và metadata.
+- Xây dựng quy trình làm sạch dữ liệu.
+- Xây dựng orchestration giữa các module.
+- Triển khai checkpoint, retry và idempotency.
+- Xử lý các trường hợp website lỗi hoặc không truy cập được.
+- Thực hiện kiểm thử kỹ thuật và tích hợp.
+
+**Đầu ra chịu trách nhiệm:** Website Crawling, Content Processing và Pipeline Engineering.
+
+### 5.3. Hải – Phụ trách AI Detection và Chất lượng dữ liệu
+
+Phạm vi trách nhiệm:
+
+- Triển khai logic phát hiện nhu cầu đào tạo.
+- Ánh xạ taxonomy T03 thành nhãn kỹ thuật.
+- Ánh xạ chủ đề và quy tắc loại trừ theo T04.
+- Triển khai phân loại intent, status, role và qualification.
+- Xây dựng cơ chế trích xuất bằng chứng.
+- Kiểm tra tính nhất quán giữa nhãn và bằng chứng.
+- Đề xuất và triển khai phương pháp AI kết hợp nếu cần.
+- Triển khai scoring theo T05.
+- Xây dựng tập dữ liệu đánh giá và kiểm thử chất lượng.
+- Báo cáo các trường hợp phân loại sai và đề xuất hiệu chỉnh.
+
+**Đầu ra chịu trách nhiệm:** Demand Detection, Classification, Scoring và Data Quality.
+
+### 5.4. Tuyển – Phụ trách sản phẩm và nghiệp vụ
+
+Phạm vi trách nhiệm:
+
+- Xây dựng và duy trì bộ tài liệu T01–T06.
+- Đảm bảo các quyết định triển khai phù hợp phạm vi T01.
+- Hoàn thiện taxonomy và quy tắc nghiệp vụ.
+- Xác định ý nghĩa của các nhãn và tiêu chí chấm điểm.
+- Quyết định mức độ ưu tiên các chức năng.
+- Rà soát kết quả phát hiện nhu cầu.
+- Đánh giá các trường hợp phân loại sai dưới góc độ nghiệp vụ.
+- Đưa ra tiêu chí nghiệm thu.
+- Tổng hợp tiến độ và các vấn đề còn tồn tại.
+- Chuẩn bị báo cáo kết quả MVP và phương án chi phí để trình người có thẩm quyền.
+
+**Đầu ra chịu trách nhiệm:** Product Requirements, Business Rules, Business QA và Acceptance.
+
+## 6. Nguyên tắc phối hợp và quản lý công việc
+
+- Mỗi thành viên chịu trách nhiệm cập nhật trực tiếp vào phần việc thuộc phạm vi của mình.
+- Không tạo tài liệu riêng hoặc bản sao của T01–T06.
+- Các tài liệu gốc là nguồn thông tin thống nhất của nhóm.
+- Thành viên có thể sử dụng Git branch và Pull Request để kiểm tra thay đổi kỹ thuật, nhưng kết quả tài liệu cuối cùng phải được cập nhật vào file gốc.
+- Chỉ đánh dấu `[x]` khi công việc thực sự hoàn thành.
+- Sử dụng `[!]` khi bị chặn hoặc cần quyết định từ thành viên khác.
+- Sử dụng `[ ]` khi chưa thực hiện.
+- Vấn đề chưa thống nhất phải được ghi rõ nội dung, người phụ trách và quyết định cần có.
+
+## 7. Chiến lược kiểm thử
+
+### 7.1. Kiểm thử đơn vị
+
+Kiểm tra từng module độc lập:
+
+- Chuẩn hóa doanh nghiệp.
+- Xác minh tên miền.
+- Trích xuất nội dung.
+- Làm sạch văn bản.
+- Phân loại nhu cầu.
+- Trích xuất bằng chứng.
+- Chấm điểm.
+- Phát hiện trùng lặp.
+
+### 7.2. Kiểm thử tích hợp
+
+Kiểm tra khả năng trao đổi dữ liệu giữa các thành phần:
+
+- Discovery → Verification.
+- Verification → Crawling.
+- Crawling → Content Processing.
+- Content Processing → Demand Detection.
+- Demand Detection → Classification.
+- Classification → Scoring.
+- Scoring → Supabase.
+
+### 7.3. Kiểm thử nghiệp vụ
+
+Cần có dữ liệu đại diện cho các trường hợp:
+
+- Doanh nghiệp tìm kiếm đơn vị đào tạo bên ngoài.
+- Doanh nghiệp có nhu cầu đào tạo nội bộ.
+- Doanh nghiệp tuyển dụng nhân sự dữ liệu.
+- Doanh nghiệp tổ chức workshop cho khách hàng.
+- Doanh nghiệp triển khai AI nhưng không có nhu cầu đào tạo rõ ràng.
+- Đơn vị đào tạo quảng bá khóa học của chính mình.
+- Nội dung không liên quan đến Data hoặc AI.
+- Nội dung trùng lặp trên nhiều trang.
+- Nội dung không có ngày đăng.
+- Nội dung không đủ bằng chứng.
+
+### 7.4. Kiểm thử an toàn và thu thập dữ liệu
+
+- Chỉ truy cập website và nội dung công khai.
+- Không vượt qua cơ chế đăng nhập hoặc biện pháp kiểm soát truy cập.
+- Tuân thủ robots.txt và giới hạn thu thập phù hợp.
+- Không truy cập địa chỉ IP nội bộ, địa chỉ riêng hoặc dịch vụ metadata.
+- Kiểm tra chuyển hướng URL để tránh truy cập tài nguyên không an toàn.
+- Giới hạn số trang và tốc độ truy cập.
+- Không thu thập thông tin cá nhân không cần thiết.
+
+## 8. Điều kiện nghiệm thu MVP
+
+MVP chỉ được xem là hoàn thành khi đáp ứng các điều kiện sau:
+
+### 8.1. Về chức năng
+
+- [ ] Tìm kiếm được doanh nghiệp thuộc phạm vi T01.
+- [ ] Xác minh được website chính thức.
+- [ ] Thu thập được nội dung công khai từ website.
+- [ ] Làm sạch và chuẩn hóa nội dung.
+- [ ] Phát hiện được tín hiệu nhu cầu đào tạo.
+- [ ] Phân loại được tín hiệu theo T03.
+- [ ] Ánh xạ chủ đề theo T04.
+- [ ] Chấm điểm theo T05.
+- [ ] Xử lý dữ liệu trùng lặp.
+- [ ] Lưu dữ liệu vào Supabase.
+- [ ] Chạy được toàn bộ pipeline từ đầu đến cuối.
+
+### 8.2. Về chất lượng
+
+- [ ] Mỗi tín hiệu được giữ liên kết tới nguồn gốc.
+- [ ] Có bằng chứng cụ thể cho các tín hiệu được phân loại.
+- [ ] Không tự động coi tin tuyển dụng là nhu cầu đào tạo.
+- [ ] Không tự động coi hoạt động ứng dụng công nghệ là nhu cầu đào tạo trực tiếp.
+- [ ] Không nhầm nội dung quảng bá của nhà cung cấp với nhu cầu của bên mua.
+- [ ] Có khả năng phát hiện và xử lý tín hiệu trùng lặp.
+- [ ] Có tập dữ liệu kiểm tra thủ công và kết quả đánh giá.
+
+### 8.3. Về vận hành
+
+- [ ] Có thể chạy thủ công.
+- [ ] Có thể chạy tự động theo lịch đã thống nhất.
+- [ ] Có lịch sử các lần chạy.
+- [ ] Có cơ chế xử lý lỗi và chạy lại.
+- [ ] Không tạo dữ liệu trùng khi chạy lại.
+- [ ] Có hướng dẫn cấu hình và vận hành.
+- [ ] Không để lộ API key hoặc thông tin xác thực.
+
+### 8.4. Về nghiệm thu nghiệp vụ
+
+- [ ] Tuyển rà soát các tín hiệu mẫu.
+- [ ] Hải xác nhận kết quả phân loại và chất lượng dữ liệu.
+- [ ] Phước xác nhận độ ổn định của crawler và pipeline.
+- [ ] Dũng xác nhận khả năng lưu trữ và truy xuất dữ liệu.
+- [ ] Nhóm thống nhất kết quả chạy thử.
+
+## 9. Kế hoạch vận hành sau khi hoàn thành MVP
+
+### 9.1. Quy trình vận hành
+
+1. GitHub Actions kích hoạt pipeline theo lịch.
+2. Hệ thống tìm kiếm doanh nghiệp mới hoặc cập nhật danh sách doanh nghiệp hiện có.
+3. Website được xác minh và đưa vào danh sách thu thập.
+4. Crawler thu thập nội dung mới.
+5. Nội dung được làm sạch và chuẩn hóa.
+6. Hệ thống phát hiện, phân loại và chấm điểm tín hiệu.
+7. Kết quả được lưu vào Supabase.
+8. Lịch sử chạy và các lỗi được ghi nhận.
+9. Nhóm kiểm tra định kỳ chất lượng dữ liệu và hiệu quả hoạt động.
+
+### 9.2. Theo dõi vận hành
+
+Các chỉ số cần theo dõi:
+
+- Số doanh nghiệp được phát hiện.
+- Số website xác minh thành công.
+- Số website thu thập thành công.
+- Số trang nội dung thu thập được.
+- Số tín hiệu nhu cầu được phát hiện.
+- Số tín hiệu đủ điều kiện.
+- Phân phối tín hiệu theo mức điểm.
+- Tỷ lệ dữ liệu trùng lặp.
+- Tỷ lệ lỗi thu thập.
+- Tỷ lệ tín hiệu có đầy đủ bằng chứng.
+- Thời gian chạy pipeline.
+- Chi phí phát sinh theo từng lần chạy.
+
+### 9.3. Xử lý sự cố
+
+| Sự cố | Hướng xử lý |
+|---|---|
+| Nhà cung cấp tìm kiếm lỗi | Ghi log, retry có giới hạn và thông báo người phụ trách |
+| Website không truy cập được | Ghi nhận lỗi, thử lại theo chính sách |
+| Supabase lỗi kết nối | Không đánh dấu batch hoàn thành; lưu trạng thái để chạy lại |
+| AI API lỗi nếu có sử dụng | Retry có giới hạn hoặc chuyển sang xử lý bằng quy tắc nếu phù hợp |
+| Pipeline dừng giữa chừng | Tiếp tục từ checkpoint gần nhất |
+| Dữ liệu bị trùng | Kiểm tra khóa định danh và cơ chế upsert |
+| Phân loại sai | Lưu trường hợp lỗi, đưa vào tập đánh giá và điều chỉnh quy tắc |
+
+## 10. Chi phí và phương án mở rộng
+
+### 10.1. Nguyên tắc ngân sách
+
+- Sử dụng Supabase Free cho MVP.
+- Ưu tiên các thành phần có thể triển khai bằng mã nguồn Python và GitHub Actions.
+- Không mặc định sử dụng dịch vụ AI trả phí.
+- Không tự ý phát sinh chi phí dịch vụ ngoài phạm vi đã được phê duyệt.
+- Các khoản chi phí phải được tổng hợp để người có thẩm quyền xem xét.
+
+### 10.2. Các nhóm chi phí cần đánh giá
+
+| Nhóm chi phí | Nội dung |
+|---|---|
+| Search Provider | Chi phí tìm kiếm và phát hiện doanh nghiệp |
+| Crawling | Chi phí hạ tầng hoặc dịch vụ thu thập website nếu phát sinh |
+| Database | Chi phí lưu trữ và truy vấn Supabase |
+| AI API | Chi phí phân loại và trích xuất thông tin nếu được sử dụng |
+| Automation | Chi phí GitHub Actions hoặc hạ tầng chạy bổ sung nếu vượt giới hạn miễn phí |
+| Maintenance | Chi phí bảo trì, sửa lỗi và nâng cấp hệ thống |
+
+### 10.3. Các phương án vận hành cần so sánh
+
+Nhóm cần chuẩn bị các phương án để trình người có thẩm quyền:
+
+| Phương án | Đặc điểm |
+|---|---|
+| Phương án A – Tiết kiệm | Chạy với tập doanh nghiệp nhỏ, ưu tiên dịch vụ miễn phí, tần suất thấp |
+| Phương án B – Cân bằng | Mở rộng tập doanh nghiệp, chạy định kỳ thường xuyên hơn, có thể sử dụng một số dịch vụ trả phí |
+| Phương án C – Mở rộng | Tăng quy mô thu thập, tần suất, năng lực xử lý và khả năng sử dụng AI API |
+
+Mỗi phương án cần có:
+
+- Quy mô doanh nghiệp dự kiến.
+- Số trang cần thu thập.
+- Tần suất chạy.
+- Số lượt tìm kiếm dự kiến.
+- Nhu cầu sử dụng AI API.
+- Chi phí ước tính theo tháng.
+- Các giới hạn và rủi ro.
+
+**Lưu ý:** Tần suất chạy và ngân sách cuối cùng chưa được chốt tại T01. Nhóm có trách nhiệm xây dựng phương án và báo cáo để người có thẩm quyền quyết định. Tuyển không tự phê duyệt ngân sách dịch vụ trả phí.
+
+## 11. Các rủi ro và biện pháp giảm thiểu
+
+| Rủi ro | Ảnh hưởng | Biện pháp |
+|---|---|---|
+| Kết quả tìm kiếm thiếu doanh nghiệp phù hợp | Giảm độ bao phủ | Thử nghiệm và cải thiện truy vấn |
+| Website không có sitemap hoặc cấu trúc khó thu thập | Thiếu nội dung | Kết hợp sitemap và thu thập liên kết có giới hạn |
+| Nội dung không thể hiện rõ nhu cầu | Phân loại sai | Ưu tiên bằng chứng và cho phép trạng thái không chắc chắn |
+| AI phân loại sai | Tăng tín hiệu giả | Kiểm chứng bằng chứng và tập đánh giá thủ công |
+| Ngày đăng không chính xác | Chấm điểm sai tính mới | Phân biệt ngày đăng, ngày cập nhật và ngày thu thập |
+| Dữ liệu trùng lặp | Sai số thống kê | Thiết kế khóa định danh và kiểm tra trùng lặp |
+| Chi phí tăng khi mở rộng | Vượt ngân sách | Giới hạn quy mô và theo dõi chi phí |
+| Thay đổi website | Crawler lỗi | Retry, log và kiểm tra định kỳ |
+| Dữ liệu không được cập nhật | Tín hiệu lỗi thời | Xây dựng cơ chế thu thập lại và cập nhật trạng thái |
+
+## 12. Checklist hoàn thiện tài liệu T06
+
+### Dũng – Phụ trách Discovery và Hạ tầng dữ liệu
+
+- [ ] Rà soát thứ tự triển khai Discovery và Supabase.
+- [ ] Xác nhận tính khả thi của hạ tầng và cách quản lý secrets.
+- [ ] Rà soát các hạng mục liên quan đến chi phí nhà cung cấp tìm kiếm.
+- [ ] Xác nhận khả năng theo dõi dữ liệu và lịch sử chạy.
+- [ ] Bổ sung nhận xét trực tiếp vào T06 gốc.
+
+### Phước – Phụ trách Crawler và Kỹ thuật Pipeline
+
+- [ ] Rà soát các giai đoạn Crawling, Content Processing và Orchestration.
+- [ ] Xác nhận khả năng tái sử dụng các module trong repository hiện tại.
+- [ ] Rà soát kế hoạch kiểm thử và xử lý sự cố.
+- [ ] Xác nhận khả năng triển khai GitHub Actions.
+- [ ] Rà soát điều kiện nghiệm thu kỹ thuật.
+- [ ] Bổ sung nhận xét trực tiếp vào T06 gốc.
+
+### Hải – Phụ trách AI Detection và Chất lượng dữ liệu
+
+- [ ] Rà soát kế hoạch triển khai Demand Detection và Classification.
+- [ ] Xác nhận các bước kiểm thử taxonomy và scoring.
+- [ ] Rà soát tập dữ liệu đánh giá và các chỉ số chất lượng.
+- [ ] Đề xuất cách kiểm tra false positive và false negative.
+- [ ] Rà soát điều kiện nghiệm thu nghiệp vụ.
+- [ ] Bổ sung nhận xét trực tiếp vào T06 gốc.
+
+### Tuyển – Phụ trách sản phẩm và nghiệp vụ
+
+- [x] Xây dựng khung kế hoạch triển khai tổng thể.
+- [x] Đề xuất phạm vi MVP và các chức năng chưa triển khai.
+- [x] Phân công trách nhiệm theo vai trò.
+- [x] Đề xuất các giai đoạn và điều kiện nghiệm thu.
+- [ ] Tổng hợp phản hồi của ba thành viên.
+- [ ] Điều chỉnh kế hoạch theo các tài liệu T01–T05 đã được phê duyệt.
+- [ ] Thống nhất các mốc triển khai và ưu tiên.
+- [ ] Hoàn thiện báo cáo phương án chi phí.
+- [ ] Xác nhận kế hoạch cuối cùng với cả nhóm.
+
+## 13. Điều kiện hoàn thành T06
+
+T06 được xem là hoàn thành khi:
+
+1. Các giai đoạn triển khai được thống nhất.
+2. Mỗi hạng mục có một người chịu trách nhiệm chính.
+3. Thứ tự triển khai phù hợp với kiến trúc T02.
+4. Các nội dung triển khai phù hợp với T03, T04 và T05.
+5. Điều kiện kiểm thử và nghiệm thu được thống nhất.
+6. Quy trình vận hành và xử lý sự cố được xác nhận.
+7. Phương án chi phí và các giả định vận hành được làm rõ.
+8. Cả bốn thành viên xác nhận kế hoạch.
+
+**Lưu ý:** Hoàn thành T06 đồng nghĩa với việc nhóm thống nhất kế hoạch triển khai. Không đồng nghĩa với việc MVP đã được xây dựng hoặc nghiệm thu.
+
+## Lịch sử thay đổi
+
+| Phiên bản | Ngày | Nội dung | Trạng thái |
+|---|---|---|---|
+| V1.0 | 15/12/2026 | Xây dựng kế hoạch triển khai và vận hành MVP ban đầu | Chờ nhóm rà soát |
