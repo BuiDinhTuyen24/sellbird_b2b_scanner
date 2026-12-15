@@ -340,7 +340,9 @@ our employees in AI.
 | `Crawler → Content Processing` | `company_id`, `url`, `canonical_url`, `http_status`, `raw_html`, `fetched_at`, `crawl_status`, `crawl_error` |
 | `Content Processing → Demand Detection` | `page_id`, `company_id`, `canonical_url`, `page_title`, `clean_text`, `paragraphs` (tùy chọn), `language`, `published_at`, `fetched_at`, `content_hash` |
 
-- `[!]` **Xác nhận với Hải:** Demand Detection cần nhận toàn bộ `clean_text` hay cần Content Processing tách sẵn theo đoạn (`paragraphs`/`chunks`) kèm vị trí để trích xuất `evidence_text` nguyên văn?
+- **Đầu vào Demand Detection (Hải):** Giữ `ProcessedPage` hiện có tại `app/contracts.py` làm đầu vào Demand Detection. Nhận toàn bộ `clean_text` làm văn bản chuẩn để đối chiếu evidence; tận dụng `paragraphs` hiện có để giữ ngữ cảnh. Classifier tự chia đoạn khi cần giới hạn nội dung gửi AI, đồng thời giữ liên kết về trang và vị trí trong `clean_text`; chưa yêu cầu Content Processing bổ sung trường `chunks` hoặc offsets.
+- **Metadata hỗ trợ (Hải):** Giữ các trường hiện có `section_heading`, `page_type`, `low_context`, `discovered_attachments` bên cạnh các trường trong bảng trên. `page_type` suy từ URL chỉ là gợi ý ngữ cảnh, không phải điều kiện loại trừ; `low_context` yêu cầu kiểm tra thêm thay vì tự động kết luận không có nhu cầu. `section_heading` hiện chỉ là một tiêu đề của trang, chưa phải cấu trúc phân cấp cho từng đoạn.
+- `[!]` **Phước & Hải:** Xác nhận cách chia đoạn và giới hạn nội dung gửi classifier khi triển khai; phải ghi nhận phần nội dung chưa phân tích nếu vượt giới hạn, không xem đó là kết quả âm tính của toàn trang.
 - `[!]` **Xác nhận với Dũng:** Các trường metadata (`canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`) đã khớp với thiết kế bảng `website_pages` trong Supabase chưa?
 
 ## 3.5. Demand Detection – Phát hiện nhu cầu đào tạo
@@ -378,11 +380,11 @@ Ví dụ:
 - AI workshop.
 - nâng cao năng lực phân tích dữ liệu.
 
-Rules giúp lọc nhanh những nội dung có khả năng liên quan và loại bỏ một số trường hợp không phù hợp.
+Rules giúp nhận diện các đoạn có khả năng liên quan và xử lý những điều kiện rõ ràng theo T03/T04. Không loại toàn bộ trang chỉ vì URL là `/careers`, `/products` hoặc có một đoạn quảng bá; cùng một trang có thể chứa nhiều hoạt động và vai trò khác nhau. Cần đánh giá nguy cơ bỏ sót do bước lọc bằng tập mẫu positive, negative và ambiguous.
 
 **Lớp 2 – AI Classification**
 
-Những nội dung vượt qua bước lọc sẽ được đưa vào AI để phân tích ngữ cảnh.
+Những nội dung cần phân tích ngữ cảnh có thể được đưa vào AI khi provider, model và ngân sách thử nghiệm đã được PIC phê duyệt. Trước đó, xây dựng baseline Rules để có cơ sở so sánh chất lượng và chi phí.
 
 AI hỗ trợ xác định:
 
@@ -392,7 +394,7 @@ AI hỗ trợ xác định:
 - Nội dung có thể hiện nhu cầu thực tế hay chỉ là tín hiệu gián tiếp?
 - Đâu là đoạn nội dung chứng minh cho nhận định?
 
-Kết quả AI phải tuân theo cấu trúc nhãn đã thống nhất trong T03 và T04.
+Kết quả AI dùng nhãn theo T03 và topic theo T04 hiện hành. Ý nghĩa nghiệp vụ của các nhãn do Tuyển phê duyệt sau khi team review.
 
 Nếu AI không được cấu hình hoặc gặp lỗi, hệ thống cần có phương án fallback phù hợp, không được tự tạo ra kết quả phân loại giả định.
 
@@ -415,6 +417,59 @@ Nếu AI không được cấu hình hoặc gặp lỗi, hệ thống cần có 
 **Người phụ trách chính:** Hải.
 
 **Product/Business Owner:** Tuyển chịu trách nhiệm phê duyệt ý nghĩa nghiệp vụ của các nhãn và quy tắc phân loại.
+
+### Đề xuất kỹ thuật Demand Detection (Hải)
+
+```text
+ProcessedPage
+    → Rules nhận diện ứng viên và điều kiện rõ ràng
+    → AI phân tích ngữ cảnh nếu được phê duyệt và cần thiết
+    → Kiểm tra cấu trúc, nhãn, evidence và tính nhất quán
+    → Tín hiệu hợp lệ chuyển sang Scoring & Deduplication
+    → Kết quả chưa rõ, loại trừ hoặc lỗi được ghi nhận riêng để review/chạy lại
+```
+
+- Phân biệt hoạt động đào tạo nội bộ, nhu cầu thuê bên ngoài và tín hiệu công nghệ gián tiếp; không nâng `technology_adoption` thành nhu cầu mua đào tạo khi thiếu bằng chứng.
+- Xác định `business_role` theo từng tín hiệu. Một doanh nghiệp có thể là provider ở hoạt động này và buyer ở hoạt động khác.
+- Một trang có thể tạo **0–n tín hiệu**. Một hoạt động có nhiều topic vẫn là một tín hiệu; chỉ tách khi có các hoạt động khác nhau được evidence hỗ trợ.
+- **Kiểm tra sau phân loại:** Kiểm tra sau phân loại áp dụng cho cả Rules và AI. Quote khớp văn bản chưa đủ: nội dung trích dẫn phải hỗ trợ đúng intent, status, role, qualification và topic được gán.
+
+### Contract đầu ra và bàn giao sang Scoring (Hải)
+
+Các nhóm dữ liệu đề xuất để bàn giao giữa Classification, Scoring và Storage:
+
+| Nhóm dữ liệu | Nội dung bàn giao |
+|---|---|
+| Liên kết nguồn | `company_id`, `page_id`, `source_url` ánh xạ từ `canonical_url`, `page_title`, `content_hash` |
+| Nhãn nghiệp vụ | `intent`, `status`, `business_role`, `qualification` theo T03; `topics` là danh sách mã TOP01–TOP07 theo T04 |
+| Bằng chứng và thời gian | `evidence_text`, `published_at` (có thể `null`), `fetched_at`, `detected_at` |
+| Giải thích và chất lượng | Lý do phân loại/loại trừ, kết quả kiểm tra evidence, `confidence` nếu có; không tự đặt confidence cho kết quả không có căn cứ |
+| Theo dõi kỹ thuật | Trạng thái xử lý detection, lý do cần review/lỗi, nguồn phân loại Rules/AI và phiên bản cấu hình phân loại |
+
+`status` theo T03 mô tả giai đoạn nhu cầu (`confirmed`, `planned`, `ongoing`, `completed`, `uncertain`, `unknown`), không dùng để biểu diễn timeout, refusal hoặc lỗi schema. Trạng thái xử lý kỹ thuật và nhu cầu review là thông tin riêng.
+
+Scoring nhận các đặc trưng có bằng chứng và thông tin chất lượng; chính sách điểm, trọng số và ngưỡng thuộc T05 do Tuyển chốt. `confidence` không phải xác suất mua hàng và không thay thế tổng điểm. Kết quả bị loại trừ vẫn giữ lý do để đánh giá chất lượng nhưng không trở thành cơ hội đủ điều kiện.
+
+- `[!]` **Hải, Phước & Dũng:** Chốt JSON schema, tên trường và enum trạng thái kỹ thuật khi tích hợp; tách danh sách tín hiệu khỏi kết quả xử lý trang để biểu diễn được 0 tín hiệu, chưa đủ dữ liệu và lỗi. Chốt nơi lưu kết quả loại trừ/review cùng liên kết lần chạy, không tự bổ sung bảng/cột tại bước review T02.
+- `[!]` **Hải & Tuyển:** Chốt thang confidence, ngưỡng review và điều kiện chuyển kết quả Rules sang scoring sau đánh giá baseline; chưa mặc định model/provider hoặc bật AI trả phí.
+
+### Trích xuất và xác thực Evidence (Hải)
+
+- **Trích đoạn nguyên văn:** `evidence_text` phải là trích đoạn liên tục tồn tại nguyên văn trong `clean_text` đã chuẩn hóa của đúng `page_id` và `content_hash`. Tóm tắt hoặc dấu `...` do classifier thêm vào không được dùng làm quote nguyên văn.
+- **Đối chiếu đoạn:** Khi chia đoạn gửi AI, giữ tham chiếu về vị trí trong `clean_text` để kiểm tra và tránh tạo hai tín hiệu từ các đoạn chồng lấn. Không ghép câu ở các vùng khác nhau thành một quote.
+- **Truy xuất nguồn gốc:** Giữ `source_url` và bản nội dung tương ứng với hash để có thể kiểm tra lại; không đối chiếu quote cũ với một bản trang đã bị ghi đè.
+- Quote thiếu, không khớp hoặc không đủ ngữ cảnh không được dùng để xác nhận nhu cầu trực tiếp. Ghi lý do để review; không tự sửa lời AI thành bằng chứng không có trong nguồn.
+- Không suy diễn timeline, ngân sách hoặc người liên hệ. `published_at` không xác định thì giữ `null`; không lấy `fetched_at` hoặc `detected_at` thay ngày đăng.
+- **Tính nhất quán nghiệp vụ:** Evidence khớp văn bản nhưng chưa đủ cơ sở xác định intent, role hoặc qualification thì giữ trạng thái chưa xác định theo T03; không tự thay đổi định nghĩa nghiệp vụ.
+
+### Đánh giá chất lượng và giới hạn dữ liệu (Hải)
+
+- **Tập dữ liệu đánh giá (H02):** Chuẩn bị tập mẫu website công khai có URL, nội dung nguồn, nhãn chuẩn và lý do; bao gồm positive, negative và ambiguous, tiếng Việt/Anh, buyer/provider, tuyển dụng, hoạt động đã hoàn thành, nhiều topic và nhiều hoạt động trên một trang.
+- **Đánh giá chất lượng (H06):** So sánh baseline Rules với phương án Hybrid trên cùng tập đánh giá độc lập với các ví dụ dùng để chỉnh prompt/rules. Báo cáo precision/recall, false positive/false negative theo nhãn, tỷ lệ evidence khớp và tỷ lệ output lỗi/không đủ căn cứ; ghi rõ cỡ mẫu và phiên bản cấu hình.
+- Theo dõi riêng trang không đọc được, trang bị bỏ qua và nội dung thiếu ngữ cảnh. Không tính lỗi crawl, lỗi AI hoặc phần nội dung chưa đọc thành `not_training_demand`.
+- **Giới hạn nguồn dữ liệu:** Hải đồng ý đề xuất tại mục 3.3 về MVP xử lý HTML tĩnh; lưu URL PDF/DOCX để theo dõi nhưng chưa phân tích nội dung, ghi nhận `js_rendered_skipped` cho trang bắt buộc render JavaScript. Liên kết tài liệu tự nó chưa phải evidence về nội dung bên trong.
+- `[!]` **Tuyển & Phước:** Xác nhận phạm vi HTML/PDF/DOCX/JavaScript ở mức team; đo tỷ lệ bỏ qua và rà soát nguy cơ mất thông báo mời thầu/RFP trước khi quyết định mở rộng.
+- `[!]` **Hải & Tuyển:** Chốt tập đánh giá, cách gán nhãn và ngưỡng nghiệm thu sau thử nghiệm; chưa cam kết chỉ số chất lượng khi chưa có kết quả đo.
 
 ## 3.6. Scoring & Deduplication – Đánh giá và loại bỏ trùng lặp
 
@@ -550,7 +605,9 @@ Company: ABC
 Intent: looking_for_provider
 Topic: AI
 Demand status: confirmed
-Evidence: Looking for an external training partner...
+Evidence: ABC is looking for an external training
+partner to improve AI capabilities
+among its employees.
 ```
 
 Đây là ví dụ minh họa cho kết quả phân loại, không phải cấu trúc JSON cuối cùng đã được chốt. Các nhãn và điều kiện phân loại cuối cùng phụ thuộc vào T03 và T04.
@@ -610,7 +667,7 @@ Một số tình huống dự kiến:
 | Website không truy cập được | Đánh dấu lỗi website, tiếp tục domain khác |
 | Website không có sitemap | Thử phương án khám phá URL thay thế trong giới hạn |
 | Trang không có nội dung phù hợp | Ghi nhận và bỏ qua phân loại sâu |
-| AI API lỗi | Retry có giới hạn, sau đó fallback theo chính sách |
+| AI API lỗi | Retry lỗi tạm thời có giới hạn; hết retry thì ghi lỗi, giữ trang chờ xử lý lại; kết quả Rules nếu có phải ghi rõ nguồn và đáp ứng điều kiện đã được duyệt |
 | Supabase lỗi | Ghi nhận lỗi và không đánh dấu dữ liệu đã lưu thành công |
 | Pipeline bị gián đoạn | Sử dụng checkpoint để chạy lại phần chưa hoàn thành |
 
@@ -627,8 +684,17 @@ Không được retry vô hạn vì có thể làm tăng chi phí và gây quá 
   - Nếu GitHub Actions runner bị timeout hoặc gián đoạn, lần chạy tiếp theo đọc checkpoint gần nhất để chỉ xử lý các doanh nghiệp chưa hoàn thành.
 - **Idempotency (Chống tạo dữ liệu trùng khi chạy lại):**
   - Doanh nghiệp khóa theo `normalized_domain`.
-  - Trang web khóa theo `(company_id, canonical_url)`; nếu `content_hash` không đổi so với lần crawl trước thì bỏ qua bước phân loại lại để tiết kiệm chi phí.
+  - **Bổ sung từ review của Hải:** Trang web khóa theo `(company_id, canonical_url)`; chỉ bỏ qua phân loại lại nếu `content_hash` không đổi, đã có kết quả detection thành công và phiên bản cấu hình phân loại tương ứng không đổi. Lưu trang thành công chưa đồng nghĩa với phân loại thành công.
 - `[!]` **Xác nhận với Dũng:** Thống nhất cấu trúc bảng/cột lưu trạng thái checkpoint (`scan_runs` và trạng thái xử lý theo từng company/page) trong Supabase để Orchestrator đọc/ghi nhất quán.
+
+### Chính sách lỗi và chạy lại Demand Detection đề xuất (Hải)
+
+- **Khi chưa bật AI:** Phân biệt AI chưa được cấu hình/bật với lỗi trong một lần gọi AI. Khi chưa bật AI, chạy baseline Rules và ghi rõ giới hạn; trường hợp Rules chưa đủ căn cứ giữ để review.
+- **Lỗi tạm thời:** Với timeout, lỗi kết nối hoặc giới hạn dịch vụ tạm thời: retry có giới hạn theo cấu hình và ngân sách đã duyệt. Khi hết retry, ghi lỗi kỹ thuật, giữ trang có thể chạy lại và tiếp tục các trang/domain khác.
+- **Output không hợp lệ:** Với refusal, JSON không hợp lệ, nhãn ngoài schema hoặc evidence sai: không nhận output là phân loại thành công; ghi rõ lý do và chuyển review/xử lý lại theo chính sách được duyệt, không retry vô hạn.
+- Không biến lỗi thành `not_training_demand`, không tự gán confidence, không tự sinh tín hiệu nhu cầu. Nếu giữ kết quả Rules thì phải xác thực evidence và ghi rõ nguồn; việc đưa sang scoring phụ thuộc điều kiện tại mục 3.5.
+- `[!]` **Phước & Dũng:** Code hiện tại tại `app/pipeline/orchestrator.py` lưu trang/hash trước khi gọi `on_processed_page`, rồi bỏ qua trang có hash không đổi. Nếu detection lỗi sau khi lưu trang, chạy lại có thể bỏ sót detection. Cần checkpoint theo bước và chỉ ghi nhận detection thành công sau khi kết quả tương ứng được lưu thành công; lỗi detection không được làm mất quyền chạy lại của trang.
+- `[!]` **Hải, Phước & Dũng:** Thống nhất phiên bản cấu hình phân loại gồm taxonomy, topic rules, prompt/schema và model khi có dùng AI; thay đổi ảnh hưởng kết quả phải cho phép phân loại lại dù nội dung không đổi. Chính sách tính lại điểm được review tiếp ở T05.
 
 # 6. Cơ chế chạy hệ thống
 
@@ -840,19 +906,29 @@ Quy ước trạng thái:
 **Các điểm `[!]` Phước đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
 1. `[!]` **(Mục 3.3)** Xử lý website SPA/JavaScript-rendered trong MVP (đề xuất dùng HTTP tĩnh + gắn cờ `js_rendered_skipped`).
 2. `[!]` **(Mục 3.3)** Xử lý file PDF/DOCX đính kèm như thông báo mời thầu/RFP (đề xuất MVP chưa parse PDF, chỉ lưu URL).
-3. `[!]` **(Mục 3.4)** Chốt Data Contract `clean_text` vs `paragraphs/chunks` với Hải và các cột metadata `website_pages` với Dũng.
+3. `[!]` **(Mục 3.4)** Hải đã xác nhận dùng `ProcessedPage`, `clean_text` và `paragraphs` hiện có; còn phối hợp Phước chốt chia đoạn/giới hạn đầu vào và Dũng chốt các cột metadata `website_pages`.
 4. `[!]` **(Mục 5.2)** Chốt cấu trúc bảng/cột lưu trạng thái checkpoint trên Supabase với Dũng.
 
 ## 13.4. Hải – AI Detection & Data Quality
 
-- [ ] Review luồng Demand Detection.
-- [ ] Kiểm tra khả năng chuyển Business Taxonomy thành các nhãn phân loại kỹ thuật.
-- [ ] Đề xuất đầu vào và đầu ra của Classification Module.
-- [ ] Làm rõ phần nào sử dụng Rule-based, phần nào sử dụng AI.
-- [ ] Đề xuất cách trích xuất và xác thực Evidence.
-- [ ] Review cách đánh giá chất lượng kết quả phân loại.
-- [ ] Liệt kê những điểm chưa rõ hoặc chưa khả thi về mặt phân loại dữ liệu.
-- [ ] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+- [x] Review luồng Demand Detection.
+- [x] Kiểm tra khả năng chuyển Business Taxonomy thành các nhãn phân loại kỹ thuật.
+- [x] Đề xuất đầu vào và đầu ra của Classification Module.
+- [x] Làm rõ phần nào sử dụng Rule-based, phần nào sử dụng AI.
+- [x] Đề xuất cách trích xuất và xác thực Evidence.
+- [x] Review cách đánh giá chất lượng kết quả phân loại.
+- [x] Liệt kê những điểm chưa rõ hoặc chưa khả thi về mặt phân loại dữ liệu.
+- [x] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+
+**Phạm vi review:** Đã bổ sung thiết kế Demand Detection tại mục 3.4, 3.5 và 5.2. Checklist ghi nhận phần review tài liệu; việc triển khai classifier và sign-off T02 được nghiệm thu riêng.
+
+**Các điểm `[!]` Hải ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
+
+1. `[!]` **(Mục 3.4 – Phước & Hải)** Chia đoạn, giới hạn nội dung và ghi nhận phần chưa phân tích.
+2. `[!]` **(Mục 3.5 – Hải, Phước & Dũng)** JSON schema, trạng thái xử lý và nơi lưu kết quả review/loại trừ.
+3. `[!]` **(Mục 3.5 – Hải & Tuyển)** Confidence/ngưỡng review, điều kiện dùng kết quả Rules và ngưỡng nghiệm thu chất lượng.
+4. `[!]` **(Mục 3.3, 3.5 – Tuyển & Phước)** Phạm vi HTML tĩnh, PDF/DOCX và JavaScript; Hải đã đồng ý hướng đề xuất, còn chờ quyết định của team.
+5. `[!]` **(Mục 5.2 – Hải, Phước & Dũng)** Checkpoint detection, lưu kết quả thành công và chạy lại theo phiên bản cấu hình.
 
 ## 13.5. Tuyển – Product/Business Owner (PIC)
 
