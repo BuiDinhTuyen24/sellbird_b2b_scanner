@@ -185,6 +185,13 @@ Nếu chưa đủ cơ sở xác minh, doanh nghiệp cần được đánh dấu
 
 **Người phụ trách chính:** Dũng, phối hợp với Phước.
 
+### Đề xuất kỹ thuật xác minh website (Phước – phối hợp Dũng)
+
+- Tận dụng các helper có sẵn trong `upstream/sellbird/collectors/discover.py`: `normalize_domain`, `is_junk`, `name_matches_domain`, `site_name_from_html`.
+- Mở rộng danh sách loại trừ domain bên thứ ba tại Việt Nam (danh bạ doanh nghiệp như `masothue.com`, `hosocongty.vn`, `trangvangvietnam.com`; sàn tuyển dụng `topcv.vn`, `vietnamworks.com`; báo chí; mạng xã hội).
+- Kiểm tra khả năng truy cập thực tế qua `public_http_client()` (`upstream/sellbird/public_http.py`) để xác thực URL/redirect an toàn (chống SSRF) và đối chiếu tên thương hiệu trên trang chủ.
+- Nếu không đạt ngưỡng xác minh hoặc gặp challenge/lỗi truy cập kéo dài, đánh dấu `unverified` thay vì đưa thẳng vào crawler.
+
 ## 3.3. Website Crawler – Thu thập nội dung website
 
 **Mục tiêu:** Đọc và thu thập những nội dung công khai trên website chính thức có khả năng chứa thông tin về nhu cầu đào tạo.
@@ -226,6 +233,40 @@ Một số nguyên tắc:
 - Thông tin lỗi nếu có.
 
 **Người phụ trách chính:** Phước.
+
+### Đánh giá tái sử dụng mã nguồn Sellbird hiện có (Phước)
+
+| Module trong `upstream/sellbird/` | Mức độ tái sử dụng | Ghi chú kỹ thuật |
+|---|---|---|
+| `public_http.py` | **Tái sử dụng trực tiếp** | `PublicHTTPTransport` & `public_http_client()` đã có sẵn cơ chế chống SSRF cho request và redirect (chặn private/loopback/link-local/metadata IP). |
+| `collectors/discover.py` | **Tái sử dụng chọn lọc** | Lấy các hàm chuẩn hóa và xác minh domain (`normalize_domain`, `is_junk`, `name_matches_domain`, `site_name_from_html`). |
+| `collectors/profile.py` | **Tái sử dụng chọn lọc (helper)** | Tận dụng `_resolve_site`, `looks_like_challenge`, `_strip_code`, `_text`, `_page_title`, `_page_date`, `fold_accents`, `nfc`. **Không** dùng nguyên khối `ProfileCollector` vì code gốc phục vụ startup Mỹ, phụ thuộc `state` SQLite cũ và có `detect_people` (vi phạm phạm vi T01). |
+| `collectors/ats.py`, `startups.py`, `recommended.py` | **Không sử dụng cho MVP** | Thuộc logic ATS/funding/affiliate không nằm trong phạm vi Sellbird B2B Training Radar. |
+
+**Các phần cần viết mới cho Crawler:** kiểm tra `robots.txt`, phân tích `sitemap.xml`, crawler cùng domain có giới hạn, bộ ưu tiên URL tiếng Việt/Anh, rate limit theo từng domain và trích xuất sạch nội dung chính.
+
+### Chiến lược tìm và ưu tiên trang đào tạo (Phước)
+
+1. Kiểm tra `robots.txt` trước khi gửi request tới domain; tuân thủ `Disallow` và `Crawl-delay`.
+2. Khám phá URL theo thứ tự: `sitemap.xml` (nếu có) → trang chủ và các liên kết nội bộ cùng domain (độ sâu tối đa `max_depth = 2`).
+3. Chấm điểm ưu tiên URL và anchor text theo nhóm từ khóa tiếng Việt & tiếng Anh:
+   - Đào tạo / Học viện: `/dao-tao`, `/hoc-vien`, `/training`, `/academy`, `/learning`, `/upskilling`.
+   - Tin tức / Sự kiện: `/tin-tuc`, `/news`, `/blog`, `/su-kien`, `/events`, `/workshop`, `/seminar`.
+   - Hợp tác / Mua sắm / Mời thầu: `/hop-tac`, `/partnership`, `/thong-bao`, `/moi-thau`, `/tender`, `/rfp`.
+   - Tuyển dụng / Giới thiệu: `/tuyen-dung`, `/careers`, `/gioi-thieu`, `/about`.
+4. Bỏ qua các URL không chứa giá trị nội dung (đăng nhập, giỏ hàng, tìm kiếm nội bộ, trang phân trang sâu, file media/ảnh/video).
+
+### Giới hạn crawl đề xuất cho MVP (Phước)
+
+- `MAX_PAGES_PER_DOMAIN`: **15–20 trang/domain** (ưu tiên các URL có điểm liên quan cao nhất).
+- `REQUEST_TIMEOUT_SECONDS`: **12–15 giây/request**.
+- `CRAWL_DELAY_SECONDS`: **1.0–2.0 giây/request** trên cùng domain (lấy giá trị lớn hơn nếu `robots.txt` yêu cầu `Crawl-delay` cao hơn).
+- Giới hạn dung lượng phản hồi: tối đa **2 MB/trang**; chỉ xử lý trang HTML công khai, bỏ qua và ghi nhận khi gặp login wall/CAPTCHA/bot challenge (`looks_like_challenge`).
+- Định danh crawler: gửi `User-Agent` rõ ràng, minh bạch cho các request thu thập công khai theo quy định an toàn trong `README.md`.
+
+**Điểm kỹ thuật cần team thống nhất:**
+- `[!]` **Website SPA / render hoàn toàn bằng JavaScript (React/Next/Vue):** Đề xuất MVP chỉ dùng HTTP tĩnh (`httpx`) để tối ưu chi phí và thời gian chạy trên GitHub Actions, đồng thời gắn trạng thái `js_rendered_skipped` để đo tỷ lệ hụt dữ liệu ở giai đoạn chạy thử (GĐ 7) trước khi cân nhắc headless browser. Nhờ Tuyển và team xác nhận.
+- `[!]` **Tài liệu PDF/DOCX đính kèm (ví dụ thông báo mời thầu/RFP):** Đề xuất MVP chỉ xử lý trang HTML và lưu lại URL tài liệu đính kèm nếu phát hiện, chưa parse nội dung PDF trong MVP. Nhờ Tuyển và Hải xác nhận.
 
 ## 3.4. Content Processing – Làm sạch và chuẩn hóa dữ liệu
 
@@ -282,6 +323,25 @@ our employees in AI.
 **Đầu ra:** Văn bản sạch, chuẩn hóa và có thể truy xuất về URL gốc.
 
 **Người phụ trách chính:** Phước.
+
+### Quy tắc làm sạch và trích xuất metadata (Phước)
+
+- Trích xuất nội dung chính (main content) bằng parser chuyên dụng (ưu tiên `trafilatura`, fallback `BeautifulSoup` loại bỏ `<nav>`, `<footer>`, `<header>`, `<aside>`, `<script>`, `<style>`, banner/popup).
+- Chuẩn hóa văn bản về Unicode **NFC**, chuẩn hóa khoảng trắng nhưng giữ cấu trúc đoạn văn để bảo toàn ngữ cảnh cho bước trích xuất `evidence_text`.
+- Nhận diện ngôn ngữ nội dung (`vi`, `en`, hoặc `mixed`).
+- Trích xuất ngày đăng gốc (`published_at`) theo thứ tự ưu tiên: JSON-LD (`datePublished`) → thẻ `<meta>` (`article:published_time`, `pubdate`) → thẻ `<time>` → mẫu ngày trong URL/nội dung (`_page_date`). **Không** lấy `fetched_at` hoặc ngày cập nhật (`og:updated_time`) thay cho `published_at`; nếu không xác định được thì để `null`.
+- Tính `canonical_url` và `content_hash` (SHA-256 trên `clean_text` đã chuẩn hóa) để phục vụ chống trùng lặp và tránh chạy lại classifier khi nội dung trang không đổi.
+
+### Data Contract đầu vào / đầu ra giữa các bước xử lý (Phước – cần Dũng & Hải xác nhận)
+
+| Chuyển giao | Các trường dữ liệu đề xuất |
+|---|---|
+| `Verification → Crawler` | `company_id`, `company_name`, `normalized_domain`, `official_url`, `verification_status` |
+| `Crawler → Content Processing` | `company_id`, `url`, `canonical_url`, `http_status`, `raw_html`, `fetched_at`, `crawl_status`, `crawl_error` |
+| `Content Processing → Demand Detection` | `page_id`, `company_id`, `canonical_url`, `page_title`, `clean_text`, `paragraphs` (tùy chọn), `language`, `published_at`, `fetched_at`, `content_hash` |
+
+- `[!]` **Xác nhận với Hải:** Demand Detection cần nhận toàn bộ `clean_text` hay cần Content Processing tách sẵn theo đoạn (`paragraphs`/`chunks`) kèm vị trí để trích xuất `evidence_text` nguyên văn?
+- `[!]` **Xác nhận với Dũng:** Các trường metadata (`canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`) đã khớp với thiết kế bảng `website_pages` trong Supabase chưa?
 
 ## 3.5. Demand Detection – Phát hiện nhu cầu đào tạo
 
@@ -556,6 +616,20 @@ Một số tình huống dự kiến:
 
 Không được retry vô hạn vì có thể làm tăng chi phí và gây quá tải.
 
+### Chính sách Retry, Checkpoint và Idempotency đề xuất (Phước)
+
+- **Cách ly lỗi theo đơn vị nhỏ:** Pipeline chạy theo batch doanh nghiệp; lỗi ở một URL hoặc một domain chỉ ghi trạng thái lỗi cho đối tượng đó và tiếp tục xử lý các domain còn lại, không làm dừng toàn bộ `scan_run`.
+- **Chính sách Retry:**
+  - Retry tối đa **2–3 lần** với *exponential backoff* cho lỗi tạm thời (`Timeout`, lỗi kết nối mạng, HTTP `429`, `5xx`).
+  - **Không retry** đối với `403`, `404`, `410`, lỗi SSRF (`UnsafeURLError`), login wall hoặc CAPTCHA/challenge.
+- **Checkpoint & Khả năng chạy lại (Resumable):**
+  - Mỗi lần chạy tạo một `scan_run_id` trên Supabase và cập nhật tiến độ theo từng `company_id` / bước xử lý (`pending` → `crawled` → `processed` → `classified` → `failed`).
+  - Nếu GitHub Actions runner bị timeout hoặc gián đoạn, lần chạy tiếp theo đọc checkpoint gần nhất để chỉ xử lý các doanh nghiệp chưa hoàn thành.
+- **Idempotency (Chống tạo dữ liệu trùng khi chạy lại):**
+  - Doanh nghiệp khóa theo `normalized_domain`.
+  - Trang web khóa theo `(company_id, canonical_url)`; nếu `content_hash` không đổi so với lần crawl trước thì bỏ qua bước phân loại lại để tiết kiệm chi phí.
+- `[!]` **Xác nhận với Dũng:** Thống nhất cấu trúc bảng/cột lưu trạng thái checkpoint (`scan_runs` và trạng thái xử lý theo từng company/page) trong Supabase để Orchestrator đọc/ghi nhất quán.
+
 # 6. Cơ chế chạy hệ thống
 
 MVP dự kiến sử dụng GitHub Actions để khởi chạy pipeline.
@@ -753,15 +827,21 @@ Quy ước trạng thái:
 
 ## 13.3. Phước – Crawler & Pipeline Engineering
 
-- [ ] Review luồng Website Verification và Website Crawling.
-- [ ] Xác nhận khả năng tái sử dụng các module crawler hiện có trong Sellbird.
-- [ ] Đề xuất cách tìm và ưu tiên các trang có thông tin về đào tạo.
-- [ ] Review luồng Content Processing.
-- [ ] Xác định dữ liệu đầu vào và đầu ra giữa các bước xử lý.
-- [ ] Review phương án Pipeline Orchestration.
-- [ ] Đề xuất cách xử lý lỗi, retry và checkpoint.
-- [ ] Liệt kê những điểm chưa rõ hoặc chưa khả thi về kỹ thuật.
-- [ ] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+- [x] Review luồng Website Verification và Website Crawling.
+- [x] Xác nhận khả năng tái sử dụng các module crawler hiện có trong Sellbird.
+- [x] Đề xuất cách tìm và ưu tiên các trang có thông tin về đào tạo.
+- [x] Review luồng Content Processing.
+- [x] Xác định dữ liệu đầu vào và đầu ra giữa các bước xử lý.
+- [x] Review phương án Pipeline Orchestration.
+- [x] Đề xuất cách xử lý lỗi, retry và checkpoint.
+- [x] Liệt kê những điểm chưa rõ hoặc chưa khả thi về kỹ thuật.
+- [x] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+
+**Các điểm `[!]` Phước đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
+1. `[!]` **(Mục 3.3)** Xử lý website SPA/JavaScript-rendered trong MVP (đề xuất dùng HTTP tĩnh + gắn cờ `js_rendered_skipped`).
+2. `[!]` **(Mục 3.3)** Xử lý file PDF/DOCX đính kèm như thông báo mời thầu/RFP (đề xuất MVP chưa parse PDF, chỉ lưu URL).
+3. `[!]` **(Mục 3.4)** Chốt Data Contract `clean_text` vs `paragraphs/chunks` với Hải và các cột metadata `website_pages` với Dũng.
+4. `[!]` **(Mục 5.2)** Chốt cấu trúc bảng/cột lưu trạng thái checkpoint trên Supabase với Dũng.
 
 ## 13.4. Hải – AI Detection & Data Quality
 
