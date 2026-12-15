@@ -249,6 +249,26 @@ Ví dụ giải thích:
 - Mức độ phù hợp doanh nghiệp: 10/10 – Đã xác minh là doanh nghiệp Việt Nam.
 - Tổng điểm: 97/100.
 
+### 8.1. Rà soát kỹ thuật từ Crawler và Pipeline (Phước)
+
+- **Khả năng thu thập dữ liệu đầu vào cho từng tiêu chí chấm điểm:**
+  - *Mức độ rõ ràng (35đ) & Phù hợp chủ đề (20đ):* Content Processing cung cấp `clean_text` cùng cấu trúc `section_heading`/`paragraphs` cho Classifier (Hải).
+  - *Chất lượng bằng chứng (20đ):* Pipeline cung cấp `official_url` đã xác minh, `canonical_url` (`source_url`), `page_title`, `content_hash` và văn bản sạch giữ ngữ cảnh để kiểm chứng bằng chứng nguyên văn.
+  - *Tính mới (15đ):* Trích xuất `published_at` độc lập với `fetched_at`.
+  - *Phù hợp doanh nghiệp (10đ):* Dựa trên `verification_status` và metadata doanh nghiệp Việt Nam từ bước Discovery & Website Verification (Dũng + Phước).
+- **Trích xuất ngày đăng (`published_at`) và xử lý trường hợp không xác định:**
+  - Trích theo thứ tự ưu tiên: JSON-LD (`datePublished`) → `<meta>` (`article:published_time`, `pubdate`) → `<time>` → mẫu ngày trong URL/nội dung (`_page_date`).
+  - **Không** dùng `fetched_at` hoặc ngày cập nhật (`og:updated_time`) thay cho `published_at`.
+  - Khi không xác định được ngày đăng (ví dụ trang Giới thiệu, Học viện), trả về `published_at = null` để áp dụng mức điểm không rõ thời gian (5 điểm tại mục 4.4) và theo dõi tỷ lệ thiếu ngày đăng.
+- **Lưu bằng chứng và truy xuất đường dẫn nguồn:** Mọi tín hiệu sau chấm điểm đều giữ liên kết `company_id`, `page_id`, `canonical_url` (`source_url`), `evidence_text`, `content_hash` và `fetched_at` để kiểm tra ngược về trang nguồn.
+- **Vị trí của bước chấm điểm trong pipeline:** Nằm ngay **sau `Demand Detection & Classification` (Hải) và trước `Data Storage` (Dũng)**, khớp Bước 6 tại T02 (`Classification → Scoring & Deduplication → Supabase`). Tín hiệu không đủ điều kiện vẫn lưu `exclusion_reason` để đánh giá chất lượng.
+- **Tính lại điểm và tránh xử lý lặp:**
+  - Khi crawl lại cùng `(company_id, canonical_url)`: nếu `content_hash` không đổi và `scoring_version` không đổi → bỏ qua không chạy lại Classifier và Scoring.
+  - Khi nâng cấp `scoring_version` (điều chỉnh trọng số/ngưỡng T05): có thể chạy re-score trực tiếp từ dữ liệu tín hiệu đã phân loại trong Supabase mà không cần crawl lại website.
+
+**Điểm `[!]` cần team xác nhận trong T05:**
+- `[!]` **(Tuyển, Hải & Dũng):** Thống nhất `freshness_score` chỉ tính một lần tại `scored_at` hay có job định kỳ tính lại `freshness_score` / `total_score` theo tuổi của `published_at` mà không cần crawl lại website.
+
 ## 9. Kiểm thử và hiệu chỉnh khung chấm điểm
 
 Phiên bản đầu tiên sử dụng phương pháp chấm điểm dựa trên quy tắc cố định.
@@ -317,12 +337,15 @@ Các nội dung dưới đây là đề xuất ban đầu, cần được nhóm 
 
 ### Phước – Phụ trách Crawler và Kỹ thuật Pipeline
 
-- [ ] Rà soát khả năng thu thập dữ liệu đầu vào cho từng tiêu chí chấm điểm.
-- [ ] Rà soát khả năng trích xuất ngày đăng và xử lý trường hợp không xác định được ngày.
-- [ ] Rà soát khả năng lưu bằng chứng và truy xuất đường dẫn nguồn.
-- [ ] Rà soát vị trí của bước chấm điểm trong luồng xử lý dữ liệu.
-- [ ] Rà soát việc tính lại điểm và tránh xử lý lặp.
-- [ ] Bổ sung nhận xét trực tiếp vào tài liệu T05 gốc.
+- [x] Rà soát khả năng thu thập dữ liệu đầu vào cho từng tiêu chí chấm điểm.
+- [x] Rà soát khả năng trích xuất ngày đăng và xử lý trường hợp không xác định được ngày.
+- [x] Rà soát khả năng lưu bằng chứng và truy xuất đường dẫn nguồn.
+- [x] Rà soát vị trí của bước chấm điểm trong luồng xử lý dữ liệu.
+- [x] Rà soát việc tính lại điểm và tránh xử lý lặp.
+- [x] Bổ sung nhận xét trực tiếp vào tài liệu T05 gốc.
+
+**Điểm `[!]` Phước ghi nhận trong T05 (Mục 8.1) đang chờ chốt:**
+1. `[!]` **(Tuyển, Hải & Dũng)** Xác nhận cơ chế tính lại `freshness_score` theo thời gian (tính cố định tại `scored_at` hay có job re-score định kỳ theo tuổi `published_at`).
 
 ### Hải – Phụ trách AI Detection và Chất lượng dữ liệu
 
