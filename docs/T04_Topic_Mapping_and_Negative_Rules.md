@@ -247,6 +247,22 @@ Nguyên tắc:
 4. Nội dung loại trừ vẫn nên lưu reason để phục vụ đánh giá chất lượng classifier.
 5. Evidence phải gắn với đúng tín hiệu, không chỉ gắn chung với toàn bộ doanh nghiệp.
 
+### 7.1. Đánh giá kỹ thuật từ Crawler & Content Processing (Phước)
+
+- **Khả năng thu thập trang chứa tín hiệu đào tạo:** Crawler thu thập được các nhóm trang HTML công khai theo chiến lược ưu tiên tại T02 (`/dao-tao`, `/hoc-vien`, `/tin-tuc`, `/su-kien`, `/tuyen-dung`, `/hop-tac`, `/moi-thau`, `/gioi-thieu`). Có thể gắn thêm metadata `page_type` suy luận từ URL để hỗ trợ Classifier nhận diện sớm bối cảnh Negative Rules (ví dụ trang tuyển dụng `/careers` hay trang sản phẩm `/products`).
+- **Trích xuất nội dung và bảo toàn ngữ cảnh:** Content Processing loại bỏ `<nav>`, `<footer>`, sidebar, banner và khối bài viết liên quan để tránh nhiễu từ khóa giả (tránh vi phạm mục 5.1 *Keyword-only mention*), đồng thời giữ cấu trúc tiêu đề mục (`section_heading`) và đoạn văn (`paragraphs`) đã chuẩn hóa Unicode NFC.
+- **Giữ lại `evidence_text` và `source_url`:** Mọi trang xuất ra đều mang `page_id`, `canonical_url` (`source_url`), `page_title`, `content_hash` và `fetched_at`, đảm bảo cả tín hiệu đạt chuẩn lẫn tín hiệu bị loại trừ (mục 7 nguyên tắc 4) đều truy xuất ngược được về nguồn gốc.
+- **Xử lý trang có nhiều tín hiệu / nhiều topic:**
+  - Khi một chương trình đào tạo đề cập nhiều chủ đề (ví dụ Python, SQL và Power BI), việc giữ trọn đoạn/mục giúp Classifier gán nhiều topic (`TOP02`, `TOP03`) trên **cùng một tín hiệu**, không nhân bản thành nhiều lead (tuân thủ mục 3.2 và Quy tắc 9).
+  - Khi một trang tổng hợp chứa nhiều hoạt động đào tạo khác nhau, ranh giới `section_heading`/`paragraphs` cho phép tách thành nhiều tín hiệu riêng biệt cùng trỏ về một `page_id` và `source_url`.
+- **Giới hạn kỹ thuật ảnh hưởng đến Topic Mapping:**
+  - Nội dung chi tiết chương trình đào tạo nằm trong ảnh poster, slide nhúng, bảng phức tạp hoặc file PDF đính kèm chưa trích xuất được trong MVP, có thể làm thiếu thông tin để gán topic cụ thể (cần giữ `TOP07` hoặc `unknown`).
+  - Website SPA render hoàn toàn bằng JavaScript bị bỏ qua ở MVP (`js_rendered_skipped`).
+  - Các trang quá ngắn (`low_context`) hoặc chỉ có từ viết tắt thiếu ngữ cảnh dễ gây nhầm lẫn topic, cần để Classifier trả về `unknown` thay vì suy diễn.
+
+**Điểm `[!]` cần team xác nhận trong T04:**
+- `[!]` **(Hải):** Xác nhận có cần Content Processing gắn thêm trường `page_type` suy luận từ URL (`careers`, `news`, `training`, `products`, `about`, `other`) để hỗ trợ lọc Negative Rules (mục 5.3, 5.4, 5.6) không.
+
 ## 8. Business Rules – Quy tắc nghiệp vụ tổng hợp
 
 1. Topic mapping dựa trên ngữ cảnh, không dựa đơn thuần vào keyword.
@@ -300,12 +316,15 @@ Tất cả thành viên làm việc trực tiếp trên tài liệu T04 gốc. K
 
 ### 10.3. Phước – Crawler & Pipeline Engineering Owner
 
-- [ ] Kiểm tra crawler có thu thập được các loại trang chứa tín hiệu đào tạo không.
-- [ ] Review khả năng trích xuất nội dung và ngữ cảnh.
-- [ ] Kiểm tra khả năng giữ lại evidence và source URL.
-- [ ] Đánh giá trường hợp một trang có nhiều tín hiệu/topic.
-- [ ] Đề xuất các giới hạn kỹ thuật ảnh hưởng đến topic mapping.
-- [ ] Bổ sung trực tiếp vào T04 gốc.
+- [x] Kiểm tra crawler có thu thập được các loại trang chứa tín hiệu đào tạo không.
+- [x] Review khả năng trích xuất nội dung và ngữ cảnh.
+- [x] Kiểm tra khả năng giữ lại evidence và source URL.
+- [x] Đánh giá trường hợp một trang có nhiều tín hiệu/topic.
+- [x] Đề xuất các giới hạn kỹ thuật ảnh hưởng đến topic mapping.
+- [x] Bổ sung trực tiếp vào T04 gốc.
+
+**Điểm `[!]` Phước ghi nhận trong T04 (Mục 7.1) đang chờ chốt:**
+1. `[!]` **(Hải)** Xác nhận có cần Content Processing gắn thêm `page_type` suy từ URL để hỗ trợ Negative Rules hay không.
 
 ### 10.4. Dũng – Discovery & Data Infrastructure Owner
 
