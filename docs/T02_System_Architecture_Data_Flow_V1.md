@@ -1,9 +1,9 @@
 # SELLBIRD – B2B TRAINING DEMAND RADAR
-## T02 – SYSTEM ARCHITECTURE & DATA FLOW
+# T02 – SYSTEM ARCHITECTURE & DATA FLOW
 
 **Phiên bản:** V1.0  
-**Trạng thái:** Draft – Đã có T01 làm cơ sở  
-**Người phụ trách:** Tuyển – Product/Business Owner  
+**Trạng thái:** Tuyển đã hoàn thiện bản nền – Chờ team review và thống nhất  
+**Người phụ trách:** Tuyển – Product/Business Owner (PIC)  
 **Đối tượng đọc:** Dũng, Phước, Hải và Tuyển
 
 ---
@@ -83,9 +83,9 @@ Ngoài ra, hệ thống cần có một thành phần điều phối để quả
                  SELLBIRD DATA OUTPUT
 ```
 
-**Thành phần điều phối (Pipeline Orchestrator)** quản lý việc thực hiện các bước trên, từ lúc bắt đầu một lần quét cho đến khi hoàn thành hoặc ghi nhận lỗi.
+**Pipeline Orchestrator** quản lý việc thực hiện các bước trên, từ lúc bắt đầu một lần quét cho đến khi hoàn thành hoặc ghi nhận lỗi.
 
-**GitHub Actions** là môi trường dự kiến để khởi chạy pipeline tự động hoặc thủ công. Nó không phải nơi lưu trữ dữ liệu lâu dài.
+**GitHub Actions** là môi trường dự kiến để khởi chạy pipeline tự động hoặc thủ công. Đây không phải nơi lưu trữ dữ liệu lâu dài.
 
 ## 2.2. Nguyên tắc kiến trúc
 
@@ -110,6 +110,10 @@ Nếu một lần quét bị lỗi giữa chừng, hệ thống cần có khả 
 **5. Tách biệt dữ liệu Sellbird và Radar Leads**
 
 Sellbird sử dụng Supabase project riêng, không sử dụng chung database của MCNA Radar Leads.
+
+**6. Ưu tiên khả năng vận hành với chi phí thấp**
+
+MVP cần tận dụng các thành phần có sẵn và bắt đầu với phương án chi phí thấp. Việc sử dụng dịch vụ trả phí hoặc AI API cần được đánh giá bằng kết quả thử nghiệm và đề xuất ngân sách riêng, không mặc định bật ngay từ đầu.
 
 # 3. Chi tiết từng thành phần
 
@@ -179,7 +183,7 @@ Nếu chưa đủ cơ sở xác minh, doanh nghiệp cần được đánh dấu
 - Trạng thái xác minh.
 - Lý do nếu không thể xác minh.
 
-**Người phụ trách chính:** Dũng phối hợp với Phước.
+**Người phụ trách chính:** Dũng, phối hợp với Phước.
 
 ## 3.3. Website Crawler – Thu thập nội dung website
 
@@ -251,7 +255,7 @@ Ví dụ:
 
 Nội dung ban đầu:
 
-```text
+```html
 <html>
   <body>
     <nav>Home | About | Contact</nav>
@@ -292,10 +296,10 @@ Ví dụ:
 | Nội dung phát hiện | Đánh giá ban đầu |
 |---|---|
 | Tìm đơn vị đào tạo Power BI cho nhân viên | Nhu cầu trực tiếp |
-| Có kế hoạch đào tạo AI nội bộ | Nhu cầu đào tạo tiềm năng hoặc trực tiếp tùy ngữ cảnh |
+| Có kế hoạch đào tạo AI nội bộ | Cần phân tích ngữ cảnh để xác định nhu cầu bên ngoài hay nội bộ |
 | Đang triển khai chuyển đổi số | Tín hiệu gián tiếp |
 | Tuyển Data Analyst | Chưa đủ cơ sở xác định nhu cầu đào tạo |
-| Công ty cung cấp khóa học AI cho khách hàng | Nhà cung cấp đào tạo, không phải khách hàng mua dịch vụ |
+| Công ty cung cấp khóa học AI cho khách hàng | Nhà cung cấp đào tạo, không phải khách hàng mua dịch vụ trong tín hiệu này |
 
 ### Cách xử lý Hybrid
 
@@ -358,16 +362,18 @@ Nếu AI không được cấu hình hoặc gặp lỗi, hệ thống cần có 
 
 Sau khi nhận diện nhu cầu, hệ thống cần đánh giá chất lượng từng tín hiệu.
 
-Khung điểm nghiệp vụ dự kiến từ T01:
+Khung điểm nghiệp vụ đang được đề xuất trong T05:
 
-| Tiêu chí | Trọng số |
+| Tiêu chí | Trọng số đề xuất |
 |---|---:|
-| Intent clarity – Độ rõ ràng của nhu cầu | 35 |
-| Topic fit – Mức độ phù hợp chủ đề | 20 |
-| Evidence quality – Chất lượng bằng chứng | 20 |
+| Intent Clarity – Độ rõ ràng của nhu cầu | 35 |
+| Topic Fit – Mức độ phù hợp chủ đề | 20 |
+| Evidence Quality – Chất lượng bằng chứng | 20 |
 | Freshness – Độ mới của thông tin | 15 |
-| Company fit – Mức độ phù hợp doanh nghiệp | 10 |
+| Company Fit – Mức độ phù hợp doanh nghiệp | 10 |
 | **Tổng** | **100** |
+
+**Lưu ý:** Đây là khung điểm dự thảo trong T05, chưa phải quyết định đã được cả team phê duyệt. Topic Fit phụ thuộc vào taxonomy trong T04. Quy tắc và trọng số cuối cùng sẽ được chốt sau khi hoàn thiện T04 và T05.
 
 Điểm số giúp sắp xếp thứ tự ưu tiên, không có nghĩa doanh nghiệp chắc chắn sẽ mua dịch vụ.
 
@@ -477,7 +483,7 @@ Rules nhận diện các cụm từ liên quan đến:
 - AI capabilities.
 - Employees.
 
-AI tiếp tục phân tích ngữ cảnh và đưa ra kết quả:
+AI tiếp tục phân tích ngữ cảnh và đưa ra kết quả minh họa:
 
 ```text
 Company: ABC
@@ -487,11 +493,11 @@ Demand status: confirmed
 Evidence: Looking for an external training partner...
 ```
 
-Đây là ví dụ minh họa cho kết quả phân loại, không phải cấu trúc JSON cuối cùng đã được chốt.
+Đây là ví dụ minh họa cho kết quả phân loại, không phải cấu trúc JSON cuối cùng đã được chốt. Các nhãn và điều kiện phân loại cuối cùng phụ thuộc vào T03 và T04.
 
 ### Bước 6: Chấm điểm và kiểm tra trùng lặp
 
-Hệ thống đánh giá tín hiệu theo bộ tiêu chí đã thống nhất, kiểm tra xem tín hiệu tương tự đã tồn tại chưa.
+Hệ thống đánh giá tín hiệu theo bộ tiêu chí đã được thống nhất trong T05 sau khi hoàn thiện, kiểm tra xem tín hiệu tương tự đã tồn tại chưa.
 
 ### Bước 7: Lưu trữ
 
@@ -564,7 +570,7 @@ Thành viên có thể chủ động chạy hệ thống khi cần kiểm thử 
 
 Hệ thống có thể chạy tự động theo lịch được cấu hình.
 
-Tuy nhiên, tần suất vận hành production chưa được quyết định. Tần suất sẽ được đánh giá sau MVP và đưa vào đề xuất báo giá.
+Tuy nhiên, tần suất vận hành production chưa được quyết định. Tần suất sẽ được đánh giá sau MVP và đưa vào đề xuất ngân sách.
 
 Một điểm cần lưu ý: GitHub Actions chỉ cung cấp môi trường thực thi theo từng lần chạy, không phải máy chủ hoạt động liên tục. Vì vậy, dữ liệu và trạng thái cần được lưu ở Supabase để không bị mất khi runner kết thúc.
 
@@ -660,7 +666,7 @@ Không nên cập nhật một tín hiệu cũ thành tín hiệu mới nếu ha
 
 Đây là danh sách công nghệ định hướng cho MVP, không phải quyết định khóa cứng mọi thư viện và nhà cung cấp.
 
-Các lựa chọn cụ thể cần được kiểm tra về chi phí, giới hạn sử dụng, khả năng tích hợp và độ ổn định.
+Các lựa chọn cụ thể cần được kiểm tra về chi phí, giới hạn sử dụng, khả năng tích hợp và độ ổn định. Việc sử dụng dịch vụ trả phí cần được tổng hợp thành phương án chi phí để trình người có thẩm quyền quyết định.
 
 # 10. Những gì nằm ngoài kiến trúc MVP
 
@@ -688,9 +694,9 @@ Trước khi khóa T02, team cần xác nhận:
 | Giới hạn crawl | Phước | Số trang/domain, timeout, rate limit |
 | Quy tắc làm sạch nội dung | Phước | Input/output thống nhất |
 | Classification input/output | Hải + Phước | Data contract giữa crawler và classifier |
-| Taxonomy và topic mapping | Tuyển | Định nghĩa nghiệp vụ được thống nhất |
+| Taxonomy và topic mapping | Tuyển | Định nghĩa nghiệp vụ được thống nhất theo T03, T04 |
 | AI Classification | Hải | Phương án thử nghiệm Hybrid |
-| Scoring | Tuyển + Hải | Quy tắc và cách đánh giá |
+| Scoring | Tuyển + Hải | Quy tắc và cách đánh giá theo T05 |
 | Database | Dũng | Schema và quan hệ dữ liệu |
 | Pipeline orchestration | Phước | Luồng chạy, retry và checkpoint |
 
@@ -710,8 +716,6 @@ T02 được xem là hoàn thành khi:
 - [ ] Các thành viên xác nhận phạm vi công việc của mình.
 - [ ] Những nội dung kỹ thuật còn mở được chuyển thành task triển khai cụ thể.
 
-
-
 ---
 
 # 13. TEAM CHECKLIST – HOÀN THIỆN TÀI LIỆU T02
@@ -723,8 +727,8 @@ T02 được xem là hoàn thành khi:
 Quy định cập nhật:
 
 - Mọi người trực tiếp đọc, review và bổ sung nội dung vào chính tài liệu T02 này.
-- **Không tạo tài liệu mới, không tạo bản T02 riêng, không đổi tên file.**
-- Khi hoàn thành một công việc, chỉ cần tick `[x]` vào checkbox tương ứng.
+- Không tạo tài liệu mới, không tạo bản T02 riêng, không đổi tên file.
+- Khi hoàn thành một công việc, chỉ tick `[x]` khi thực sự hoàn thành.
 - Nếu phát hiện nội dung chưa chính xác hoặc chưa đầy đủ, hãy chỉnh sửa và bổ sung trực tiếp vào đúng mục trong tài liệu.
 - Nếu có vấn đề chưa thống nhất, ghi chú ngay tại mục liên quan và đánh dấu `[!]`.
 - Không tự ý thay đổi các quyết định đã được thống nhất trong T01.
@@ -772,15 +776,25 @@ Quy ước trạng thái:
 
 ## 13.5. Tuyển – Product/Business Owner (PIC)
 
-- [ ] Review tổng thể kiến trúc và luồng dữ liệu.
-- [ ] Kiểm tra kiến trúc có đáp ứng phạm vi đã chốt trong T01 không.
-- [ ] Kiểm tra ranh giới giữa các module có rõ ràng không.
-- [ ] Xác nhận trách nhiệm của từng module.
-- [ ] Review luồng Demand Detection và Scoring dưới góc độ nghiệp vụ.
+- [x] Xây dựng bản nền T02, mô tả mục đích và kiến trúc tổng quan Sellbird.
+- [x] Xây dựng luồng dữ liệu từ Company Discovery đến Data Storage.
+- [x] Xác định các module chính và trách nhiệm dự kiến của từng module.
+- [x] Đối chiếu phạm vi kiến trúc với định hướng và giới hạn MVP trong T01.
+- [x] Xác định nguyên tắc phân biệt Company, Website Page và Training Signal.
+- [x] Đưa ra nguyên tắc lưu trữ Evidence và truy xuất nguồn gốc tín hiệu.
+- [x] Đề xuất nguyên tắc Hybrid giữa Rule-based và AI Classification.
+- [x] Xác định phạm vi các thành phần nằm ngoài MVP.
+- [x] Xây dựng checklist review riêng cho Dũng, Phước và Hải.
+- [x] Xác định quy trình review, bổ sung, tổng hợp và sign-off T02.
+- [ ] Review và phản hồi các ý kiến chuyên môn của Dũng, Phước và Hải.
+- [ ] Kiểm tra các đề xuất kỹ thuật có làm thay đổi phạm vi đã thống nhất trong T01 không.
 - [ ] Tổng hợp các vấn đề team đưa ra.
 - [ ] Chốt những quyết định nghiệp vụ còn mở.
+- [ ] Kiểm tra sự thống nhất giữa T02 với T03, T04 và T05 sau khi các tài liệu này được hoàn thiện.
 - [ ] Hoàn thiện T02 V1.0 sau khi các thành viên đã review và bổ sung.
 - [ ] Xác nhận tài liệu đáp ứng tiêu chí hoàn thành T02.
+
+**Lưu ý:** Các checkbox ở nhóm A ghi nhận phần Tuyển đã thực hiện trong giai đoạn chuẩn bị tài liệu. Chúng không có nghĩa là toàn bộ kiến trúc đã được team phê duyệt. Các công việc ở nhóm B chỉ được tick khi hoàn thành thực tế.
 
 ## 13.6. Quy trình hoàn thiện và chốt T02
 
@@ -810,7 +824,7 @@ T02 được xem là hoàn thành khi:
 
 ---
 
-**TEAM CONFIRMATION**
+# 14. TEAM CONFIRMATION
 
 | Thành viên | Vai trò | Xác nhận |
 |---|---|---|
@@ -818,11 +832,9 @@ T02 được xem là hoàn thành khi:
 | Phước | Crawler & Pipeline Engineering | [ ] |
 | Hải | AI Detection & Data Quality | [ ] |
 | Tuyển | Product/Business Owner – PIC | [ ] |
----
 
+---
 
 **Tài liệu phụ trách:** Tuyển – Product/Business Owner  
 **Phiên bản:** V1.0  
-**Trạng thái:** Draft – Chờ team review và thống nhất.
-
-
+**Trạng thái:** Tuyển đã hoàn thiện bản nền – Chờ Dũng, Phước, Hải review và bổ sung.
