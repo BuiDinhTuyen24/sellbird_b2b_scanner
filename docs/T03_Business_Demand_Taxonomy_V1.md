@@ -312,6 +312,26 @@ Nguyên tắc:
 5. Mỗi kết luận cần truy ngược được về website và nội dung nguồn.
 6. Nếu nội dung chỉ cung cấp tín hiệu gián tiếp, Evidence phải thể hiện đúng tín hiệu đó, không được biến thành bằng chứng về nhu cầu thuê đào tạo.
 
+## 10.1. Đánh giá kỹ thuật từ Crawler & Content Processing (Phước)
+
+- **Khả năng thu thập các loại nội dung trong T03:** Các nhóm trang HTML công khai (`/tin-tuc`, `/dao-tao`, `/hoc-vien`, `/su-kien`, `/tuyen-dung`, `/hop-tac`, `/moi-thau`) đều thu thập được qua bounded HTTP crawler theo thiết kế tại T02.
+- **Trích xuất `evidence_text` nguyên văn:** Khả thi khi Content Processing làm sạch HTML nhưng giữ nguyên cấu trúc đoạn văn (`paragraphs`) và chuẩn hóa Unicode NFC. Classifier có thể kiểm chứng trực tiếp chuỗi `evidence_text` tồn tại nguyên văn trong `clean_text` (không tự diễn giải).
+- **Khả năng lấy `page_title` và `published_at`:**
+  - `page_title`: trích xuất ổn định từ `<title>`, `og:title` hoặc `<h1>` (`_page_title`).
+  - `published_at`: trích xuất theo thứ tự JSON-LD (`datePublished`) → `<meta>` (`article:published_time`, `pubdate`) → `<time>` → mẫu ngày trong URL/nội dung (`_page_date`). Tuyệt đối **không** dùng `fetched_at` hoặc ngày cập nhật (`og:updated_time`) thay cho `published_at`; các trang tĩnh (như Giới thiệu, Học viện) không có ngày đăng sẽ trả về `null`.
+- **Trường hợp nội dung thiếu ngữ cảnh:** Với trang chỉ có tiêu đề ngắn, banner hoặc danh sách tiêu đề tin mà không có đoạn mô tả đầy đủ, Content Processing gắn cờ nội dung ngắn/thiếu ngữ cảnh (`low_context`) để Classifier giữ trạng thái `uncertain` hoặc `unknown` theo Rule 09.
+- **Trang có nhiều nội dung đào tạo khác nhau (1 trang → nhiều tín hiệu):** Giữ tách biệt `website_page` và `training_signal`; Content Processing giữ nguyên ranh giới heading/đoạn văn để Classifier trích xuất nhiều tín hiệu độc lập từ cùng một trang, mỗi tín hiệu giữ `evidence_text` riêng nhưng cùng liên kết về một `page_id` và `source_url`.
+- **Duy trì liên kết giữa tín hiệu và trang nguồn:** Mọi tín hiệu đều lưu kèm `company_id`, `page_id`, `source_url` (`canonical_url`), `content_hash` và `fetched_at` để truy ngược chính xác tới trang nguồn và phiên bản nội dung tại thời điểm phát hiện.
+- **Giới hạn của Crawler ảnh hưởng đến phân loại:**
+  - Website SPA render hoàn toàn bằng JavaScript có thể trả về HTML rỗng nếu MVP chỉ dùng HTTP tĩnh (gắn cờ `js_rendered_skipped`).
+  - Nội dung workshop/thông báo mời thầu chỉ đăng dưới dạng ảnh poster hoặc file PDF đính kèm chưa trích xuất được văn bản trong MVP.
+  - Trang sau màn hình đăng nhập, Cloudflare hoặc CAPTCHA bị bỏ qua theo nguyên tắc chỉ thu thập nội dung công khai.
+  - Giới hạn `15–20` trang/domain có thể bỏ sót bài viết cũ nằm sâu trong phân trang khi website không có `sitemap.xml`.
+
+**Điểm `[!]` cần team xác nhận trong T03:**
+- `[!]` **(Tuyển & Hải):** Độ dài đề xuất cho `evidence_text` (ví dụ 1–3 câu hoặc 1 đoạn văn kèm tiêu đề mục `section_heading`) để đủ ngữ cảnh kiểm chứng mà không lưu quá dài.
+- `[!]` **(Hải):** Xác nhận có cần Content Processing truyền kèm `section_heading` và danh sách `paragraphs` cùng với `clean_text` để trích xuất `evidence_text` nguyên văn và xử lý trang nhiều tín hiệu không.
+
 # 11. BUSINESS DECISION RULES – QUY TẮC NGHIỆP VỤ
 
 Các quy tắc dưới đây là baseline nghiệp vụ do Business Owner đề xuất và chịu trách nhiệm.
@@ -423,14 +443,18 @@ Quy ước:
 
 ## 14.3. Phước – Crawler & Pipeline Engineering
 
-- [ ] Review khả năng thu thập các loại nội dung được đề cập trong T03.
-- [ ] Đánh giá khả năng trích xuất Evidence nguyên văn.
-- [ ] Kiểm tra khả năng lấy Published Date và Page Title.
-- [ ] Review các trường hợp nội dung thiếu ngữ cảnh.
-- [ ] Đề xuất cách xử lý trang có nhiều nội dung đào tạo khác nhau.
-- [ ] Kiểm tra khả năng duy trì liên kết giữa tín hiệu và trang nguồn.
-- [ ] Ghi nhận những giới hạn của Crawler ảnh hưởng đến phân loại.
-- [ ] Bổ sung đề xuất trực tiếp vào T03.
+- [x] Review khả năng thu thập các loại nội dung được đề cập trong T03.
+- [x] Đánh giá khả năng trích xuất Evidence nguyên văn.
+- [x] Kiểm tra khả năng lấy Published Date và Page Title.
+- [x] Review các trường hợp nội dung thiếu ngữ cảnh.
+- [x] Đề xuất cách xử lý trang có nhiều nội dung đào tạo khác nhau.
+- [x] Kiểm tra khả năng duy trì liên kết giữa tín hiệu và trang nguồn.
+- [x] Ghi nhận những giới hạn của Crawler ảnh hưởng đến phân loại.
+- [x] Bổ sung đề xuất trực tiếp vào T03.
+
+**Các điểm `[!]` Phước ghi nhận trong T03 (Mục 10.1) đang chờ team chốt trước khi sign-off:**
+1. `[!]` **(Tuyển & Hải)** Quy ước độ dài `evidence_text` (1–3 câu hoặc 1 đoạn văn kèm `section_heading`).
+2. `[!]` **(Hải)** Xác nhận cần truyền `section_heading` và `paragraphs` cùng `clean_text` cho trang nhiều tín hiệu.
 
 ## 14.4. Dũng – Discovery & Data Infrastructure
 
