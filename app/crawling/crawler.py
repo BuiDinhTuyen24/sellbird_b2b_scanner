@@ -6,11 +6,11 @@ import asyncio
 import heapq
 import re
 from html.parser import HTMLParser
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import httpx
 
-from app.contracts import CompanyTarget, CrawledPage, CrawlerConfig, utc_now
+from app.contracts import AttachmentMeta, CompanyTarget, CrawledPage, CrawlerConfig, utc_now
 from app.crawling.robots import RobotsPolicy
 from app.crawling.sitemap import parse_sitemap_xml
 from app.crawling.upstream_adapter import (
@@ -64,8 +64,8 @@ class _LinkExtractor(HTMLParser):
             self._text_parts = []
 
 
-def extract_links(html: str, base_url: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """Return (same_or_resolved_links, attachment_urls) extracted from HTML."""
+def extract_links(html: str, base_url: str) -> tuple[list[tuple[str, str]], list[AttachmentMeta]]:
+    """Return (resolved_links, attachment_metadata_list) extracted from HTML."""
     parser = _LinkExtractor()
     try:
         parser.feed(html)
@@ -73,7 +73,7 @@ def extract_links(html: str, base_url: str) -> tuple[list[tuple[str, str]], list
         return [], []
 
     links: list[tuple[str, str]] = []
-    attachments: list[str] = []
+    attachments: list[AttachmentMeta] = []
     seen_att: set[str] = set()
     for href, anchor in parser.links:
         resolved = normalize_url(href, base_url=base_url)
@@ -82,7 +82,17 @@ def extract_links(html: str, base_url: str) -> tuple[list[tuple[str, str]], list
         if is_attachment_url(resolved):
             if resolved not in seen_att:
                 seen_att.add(resolved)
-                attachments.append(resolved)
+                path_part = unquote(urlparse(resolved).path)
+                filename = path_part.rsplit("/", 1)[-1] if "/" in path_part else path_part
+                file_ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+                attachments.append(
+                    AttachmentMeta(
+                        url=resolved,
+                        filename=filename,
+                        file_ext=file_ext,
+                        anchor_text=anchor,
+                    )
+                )
         else:
             links.append((resolved, anchor))
     return links, attachments
@@ -352,7 +362,7 @@ class WebsiteCrawler:
 
                 links, attachments = extract_links(html, base_url=final_url)
                 same_domain_attachments = [
-                    a for a in attachments if is_same_domain(a, target.normalized_domain)
+                    a for a in attachments if is_same_domain(a.url, target.normalized_domain)
                 ]
                 for link_url, anchor in links:
                     push_url(link_url, depth=depth + 1, anchor=anchor)

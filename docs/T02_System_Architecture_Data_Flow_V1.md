@@ -353,8 +353,10 @@ our employees in AI.
 - **Đầu vào Demand Detection (Hải):** Giữ `ProcessedPage` hiện có tại `app/contracts.py` làm đầu vào Demand Detection. Nhận toàn bộ `clean_text` làm văn bản chuẩn để đối chiếu evidence; tận dụng `paragraphs` hiện có để giữ ngữ cảnh. Classifier tự chia đoạn khi cần giới hạn nội dung gửi AI, đồng thời giữ liên kết về trang và vị trí trong `clean_text`; chưa yêu cầu Content Processing bổ sung trường `chunks` hoặc offsets.
 - **Metadata hỗ trợ (Hải):** Giữ các trường hiện có `section_heading`, `page_type`, `low_context`, `discovered_attachments` bên cạnh các trường trong bảng trên. `page_type` suy từ URL chỉ là gợi ý ngữ cảnh, không phải điều kiện loại trừ; `low_context` yêu cầu kiểm tra thêm thay vì tự động kết luận không có nhu cầu. `section_heading` hiện chỉ là một tiêu đề của trang, chưa phải cấu trúc phân cấp cho từng đoạn.
 - `[!]` **Phước & Hải:** Xác nhận cách chia đoạn và giới hạn nội dung gửi classifier khi triển khai; phải ghi nhận phần nội dung chưa phân tích nếu vượt giới hạn, không xem đó là kết quả âm tính của toàn trang.
-- `[!]` **Xác nhận với Dũng:** Các trường metadata (`canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`) đã khớp với thiết kế bảng `website_pages` trong Supabase chưa?
+  - **Cập nhật Phước:** Đã triển khai `ContentChunk` (`chunk_index`, `text`, `char_start`, `char_end`, `section_heading`, `processing_status`), giới hạn cấu hình được (`max_chunk_chars=4000`, `max_chunks_per_page=10`), cờ `truncated` + `unprocessed_char_count`, `processing_status="partial_truncated"`, và `AttachmentMeta` (URL + `filename`, `file_ext`, `anchor_text`) trong `app/contracts.py` & `app/extraction/content_processor.py`. Chờ Hải xác nhận ngưỡng giới hạn mặc định.
+- `[x]` **Xác nhận với Dũng:** Các trường metadata (`canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`) đã khớp với thiết kế bảng `website_pages` trong Supabase chưa?
   - **Phản hồi Dũng (Đã khớp):** Đồng ý bổ sung đầy đủ các cột `canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`, `page_type`, `language`, `low_context` vào bảng `website_pages` trong `sql/001_initial_schema.sql`. Khóa unique là `(company_id, canonical_url)`.
+  - **Phản hồi Phước (Đã đối chiếu):** Khớp với `app/contracts.py`; đề xuất Dũng bổ sung thêm `processing_status` và `detection_version` vào `website_pages` để hỗ trợ reprocessing khi `content_hash` hoặc `detection_version` thay đổi.
 
 ## 3.5. Demand Detection – Phát hiện nhu cầu đào tạo
 
@@ -572,7 +574,8 @@ Triển khai bằng SQL migration chuẩn hóa tại `sql/001_initial_schema.sql
 
 - **Upsert & Idempotency:** Mọi thao tác ghi đều dùng `ON CONFLICT ... DO UPDATE` để chạy lại không tạo bản ghi trùng và không ghi đè mất `first_discovered_at` hay lịch sử `training_signals`.
 - `[x]` **Xác nhận với Tuyển:** Cấp thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` lưu qua GitHub Secrets, không commit vào repo) - **Đã cấp**
-- `[!]` **Xác nhận với Phước:** Bảng `scan_run_companies` kết hợp `website_pages.content_hash` đáp ứng trực tiếp 4 phương thức của `CheckpointStore` trong `app/pipeline/orchestrator.py`. Nhờ Phước review trước khi chạy migration.
+- `[x]` **Xác nhận với Phước:** Bảng `scan_run_companies` kết hợp `website_pages.content_hash` đáp ứng trực tiếp 4 phương thức của `CheckpointStore` trong `app/pipeline/orchestrator.py`. Nhờ Phước review trước khi chạy migration.
+  - **Phước xác nhận:** Thiết kế bảng `website_pages` và `scan_run_companies` đã khớp trực tiếp với `CheckpointStore` (đã cập nhật `DomainRunResult` thêm `pending`/`running`, hỗ trợ resume và reprocessing theo `content_hash` + `detection_version`). Nhờ Dũng cập nhật `scan_run_companies.status` mặc định `pending` + thêm `running` (theo chỉ đạo của Tuyển) và bổ sung `processing_status`, `detection_version` vào `website_pages`.
 
 # 4. Luồng dữ liệu tổng thể
 
@@ -929,7 +932,7 @@ Quy ước trạng thái:
 **Các điểm `[!]` Dũng đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
 1. `[x]` **(Mục 3.1)** Xác nhận với Tuyển về việc cấp `SERPER_API_KEY` (hoặc Search Provider thay thế) và hạn mức quota cho giai đoạn chạy thử MVP.
 2. `[x]` **(Mục 3.7)** Xác nhận với Tuyển về thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
-3. `[!]` **(Mục 3.7 & 5.2)** Nhờ Phước review thiết kế bảng `website_pages` và `scan_run_companies` phục vụ `CheckpointStore` trước khi chạy migration.
+3. `[x]` **(Mục 3.7 & 5.2)** Nhờ Phước review thiết kế bảng `website_pages` và `scan_run_companies` phục vụ `CheckpointStore` trước khi chạy migration. *(Phước đã review & xác nhận khớp; bổ sung `pending`/`running` và `processing_status`/`detection_version`.)*
 
 ## 13.3. Phước – Crawler & Pipeline Engineering
 
@@ -946,8 +949,8 @@ Quy ước trạng thái:
 **Các điểm `[!]` Phước đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
 1. `[x]` **(Mục 3.3)** Xử lý website SPA/JavaScript-rendered trong MVP (đề xuất dùng HTTP tĩnh + gắn cờ `js_rendered_skipped`).
 2. `[x]` **(Mục 3.3)** Xử lý file PDF/DOCX đính kèm như thông báo mời thầu/RFP (đề xuất MVP chưa parse PDF, chỉ lưu URL).
-3. `[!]` **(Mục 3.4)** Hải đã xác nhận dùng `ProcessedPage`, `clean_text` và `paragraphs` hiện có; còn phối hợp Phước chốt chia đoạn/giới hạn đầu vào và Dũng chốt các cột metadata `website_pages`.
-4. `[!]` **(Mục 5.2)** Chốt cấu trúc bảng/cột lưu trạng thái checkpoint trên Supabase với Dũng.
+3. `[!]` **(Mục 3.4)** Phước đã triển khai `ContentChunk` + giới hạn `4000` ký tự/chunk × `10` chunks + cờ `truncated`/`unprocessed_char_count` + `AttachmentMeta`; chờ Hải xác nhận ngưỡng giới hạn. (Phần metadata `website_pages` với Dũng đã khớp.)
+4. `[x]` **(Mục 5.2)** Đã review và chốt cấu trúc `scan_run_companies` + `website_pages` với Dũng; đã nâng cấp `CheckpointStore` hỗ trợ `pending`/`running`, resume và reprocessing theo `content_hash` + `detection_version`.
 
 ## 13.4. Hải – AI Detection & Data Quality
 

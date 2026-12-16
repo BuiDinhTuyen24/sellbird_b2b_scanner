@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -24,13 +24,43 @@ CrawlStatus = Literal[
     "error",
 ]
 
+ProcessingStatus = Literal[
+    "pending",
+    "processed",
+    "partial_truncated",
+    "classified",
+    "skipped_unchanged",
+    "failed",
+]
+
+CompanyRunStatus = Literal["pending", "running", "completed", "partial", "failed", "skipped"]
 PageType = Literal["training", "news", "careers", "products", "about", "other"]
 LanguageCode = Literal["vi", "en", "mixed", "unknown"]
 RunStatus = Literal["pending", "running", "completed", "partial", "failed"]
 
 
+class AttachmentMeta(BaseModel):
+    """URL + metadata for discovered PDF/DOCX attachments (content not parsed in MVP)."""
+
+    url: str
+    filename: str = ""
+    file_ext: str = ""
+    anchor_text: str = ""
+
+
+class ContentChunk(BaseModel):
+    """Bounded text chunk with exact character offsets in clean_text for evidence grounding."""
+
+    chunk_index: int
+    text: str
+    char_start: int
+    char_end: int
+    section_heading: str | None = None
+    processing_status: ProcessingStatus = "pending"
+
+
 class CrawlerConfig(BaseModel):
-    """MVP crawler limits aligned with T02 Section 3.3 and T06 Section 9.4."""
+    """MVP crawler and chunking limits aligned with T02 Section 3.3, 3.4 & T06 Section 9.4."""
 
     max_pages_per_domain: int = Field(default=15, ge=1, le=50)
     max_depth: int = Field(default=2, ge=0, le=4)
@@ -39,6 +69,8 @@ class CrawlerConfig(BaseModel):
     max_response_bytes: int = Field(default=2 * 1024 * 1024, ge=64 * 1024)
     max_retries: int = Field(default=2, ge=0, le=3)
     user_agent: str = "SellbirdB2BTrainingRadar/0.1 (+public-web-research)"
+    max_chunk_chars: int = Field(default=4000, ge=200, le=20000)
+    max_chunks_per_page: int = Field(default=10, ge=1, le=50)
 
 
 class CompanyTarget(BaseModel):
@@ -62,7 +94,7 @@ class CrawledPage(BaseModel):
     fetched_at: datetime = Field(default_factory=utc_now)
     crawl_status: CrawlStatus = "ok"
     crawl_error: str | None = None
-    discovered_attachments: list[str] = Field(default_factory=list)
+    discovered_attachments: list[AttachmentMeta] = Field(default_factory=list)
 
 
 class ProcessedPage(BaseModel):
@@ -75,13 +107,29 @@ class ProcessedPage(BaseModel):
     clean_text: str = ""
     section_heading: str | None = None
     paragraphs: list[str] = Field(default_factory=list)
+    chunks: list[ContentChunk] = Field(default_factory=list)
+    truncated: bool = False
+    unprocessed_char_count: int = 0
     language: LanguageCode = "unknown"
     page_type: PageType = "other"
     published_at: str | None = None
     fetched_at: datetime = Field(default_factory=utc_now)
     content_hash: str = ""
     low_context: bool = False
-    discovered_attachments: list[str] = Field(default_factory=list)
+    processing_status: ProcessingStatus = "processed"
+    detection_version: str | None = None
+    detection_output: dict[str, Any] | None = None
+    discovered_attachments: list[AttachmentMeta] = Field(default_factory=list)
+
+
+class PageCheckpoint(BaseModel):
+    """Stored checkpoint metadata for reprocessing on content_hash or detection_version change."""
+
+    company_id: str
+    canonical_url: str
+    content_hash: str
+    detection_version: str | None = None
+    processing_status: ProcessingStatus = "processed"
 
 
 class DomainRunResult(BaseModel):
@@ -89,11 +137,13 @@ class DomainRunResult(BaseModel):
 
     company_id: str
     normalized_domain: str
-    status: Literal["completed", "partial", "failed", "skipped"] = "completed"
+    status: CompanyRunStatus = "pending"
     pages_crawled: int = 0
     pages_processed: int = 0
     pages_unchanged: int = 0
+    pages_reprocessed: int = 0
     pages_js_skipped: int = 0
+    pages_truncated: int = 0
     error: str | None = None
 
 
@@ -102,13 +152,17 @@ class RunSummary(BaseModel):
 
     scan_run_id: str
     status: RunStatus = "pending"
+    detection_version: str = "rules-v1"
     started_at: datetime = Field(default_factory=utc_now)
     finished_at: datetime | None = None
     companies_attempted: int = 0
     companies_succeeded: int = 0
     companies_failed: int = 0
+    companies_skipped_resumed: int = 0
     pages_crawled: int = 0
     pages_processed: int = 0
     pages_unchanged: int = 0
+    pages_reprocessed: int = 0
     pages_js_skipped: int = 0
+    pages_truncated: int = 0
     domain_results: list[DomainRunResult] = Field(default_factory=list)

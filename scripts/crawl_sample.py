@@ -49,9 +49,13 @@ async def _run(urls: list[str], max_pages: int, delay: float) -> int:
                 "page_type": p.page_type,
                 "language": p.language,
                 "published_at": p.published_at,
+                "processing_status": p.processing_status,
+                "chunks_count": len(p.chunks),
+                "truncated": p.truncated,
+                "unprocessed_char_count": p.unprocessed_char_count,
                 "low_context": p.low_context,
                 "content_hash": p.content_hash[:12],
-                "attachments": p.discovered_attachments,
+                "attachments": [a.model_dump() for a in p.discovered_attachments],
                 "excerpt": p.clean_text[:280],
             }
             for p in pages

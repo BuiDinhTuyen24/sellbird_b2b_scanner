@@ -8,14 +8,18 @@ from __future__ import annotations
 import asyncio
 import unittest
 
-from app.contracts import CompanyTarget, CrawledPage, CrawlerConfig
+from app.contracts import AttachmentMeta, CompanyTarget, CrawledPage, CrawlerConfig
 from app.crawling.crawler import WebsiteCrawler, extract_links, looks_like_js_only_spa
 from app.crawling.robots import RobotsPolicy
 from app.crawling.sitemap import parse_sitemap_xml
 from app.crawling.upstream_adapter import is_third_party_or_junk_domain, looks_like_challenge
 from app.crawling.url_priority import infer_page_type, is_attachment_url, score_url_priority
 from app.extraction.content_processor import ContentProcessor
-from app.pipeline.orchestrator import InMemoryCheckpointStore, PipelineOrchestrator
+from app.pipeline.orchestrator import (
+    InMemoryCheckpointStore,
+    PipelineOrchestrator,
+    serialize_run_output,
+)
 
 FIXTURE_TRAINING_HTML = """<!DOCTYPE html>
 <html lang="vi">
@@ -134,7 +138,11 @@ class TestContentProcessor(unittest.TestCase):
 
     def test_training_page_extraction_and_boilerplate_removal(self) -> None:
         links, attachments = extract_links(FIXTURE_TRAINING_HTML, "https://abc.vn/tin-tuc/tim-doi-tac-dao-tao-power-bi")
-        self.assertEqual(attachments, ["https://abc.vn/files/ho-so-moi-thau-dao-tao-ai.pdf"])
+        self.assertEqual(len(attachments), 1)
+        self.assertEqual(attachments[0].url, "https://abc.vn/files/ho-so-moi-thau-dao-tao-ai.pdf")
+        self.assertEqual(attachments[0].filename, "ho-so-moi-thau-dao-tao-ai.pdf")
+        self.assertEqual(attachments[0].file_ext, "pdf")
+        self.assertEqual(attachments[0].anchor_text, "Tải hồ sơ mời thầu (PDF)")
 
         crawled = CrawledPage(
             company_id="comp_abc",
@@ -154,8 +162,38 @@ class TestContentProcessor(unittest.TestCase):
         self.assertEqual(processed.language, "vi")
         self.assertEqual(processed.page_type, "training")
         self.assertFalse(processed.low_context)
+        self.assertFalse(processed.truncated)
+        self.assertEqual(processed.unprocessed_char_count, 0)
+        self.assertEqual(processed.processing_status, "processed")
+        self.assertGreaterEqual(len(processed.chunks), 1)
+        # Verify exact chunk offset matches clean_text slice
+        first_chunk = processed.chunks[0]
+        self.assertEqual(processed.clean_text[first_chunk.char_start:first_chunk.char_end], first_chunk.text)
         self.assertTrue(len(processed.content_hash) == 64)
-        self.assertEqual(processed.discovered_attachments, ["https://abc.vn/files/ho-so-moi-thau-dao-tao-ai.pdf"])
+        self.assertEqual(processed.discovered_attachments[0].file_ext, "pdf")
+
+    def test_chunking_limits_and_truncation_tracking(self) -> None:
+        long_paragraphs = "".join(
+            f"<p>Đoạn {i}: Doanh nghiệp triển khai chương trình đào tạo Power BI và AI cho nhân sự nội bộ.</p>"
+            for i in range(1, 25)
+        )
+        long_html = f"<html><head><title>Long</title></head><body><main><h1>Đào tạo</h1>{long_paragraphs}</main></body></html>"
+        crawled = CrawledPage(
+            company_id="comp_abc",
+            url="https://abc.vn/dao-tao/ke-hoach-nam",
+            canonical_url="https://abc.vn/dao-tao/ke-hoach-nam",
+            http_status=200,
+            raw_html=long_html,
+        )
+        small_processor = ContentProcessor(max_chunk_chars=250, max_chunks_per_page=3)
+        processed = small_processor.process(crawled, normalized_domain="abc.vn")
+
+        self.assertEqual(len(processed.chunks), 3)
+        self.assertTrue(processed.truncated)
+        self.assertGreater(processed.unprocessed_char_count, 0)
+        self.assertEqual(processed.processing_status, "partial_truncated")
+        for c in processed.chunks:
+            self.assertEqual(processed.clean_text[c.char_start:c.char_end], c.text)
 
     def test_og_updated_time_never_used_as_published_at(self) -> None:
         crawled = CrawledPage(
@@ -238,12 +276,85 @@ class TestPipelineOrchestrator(unittest.TestCase):
         self.assertEqual(summary1.pages_js_skipped, 1)
         self.assertEqual(len(pages1), 1)
 
-        # Second run with new run_id & identical HTML: content_hash unchanged -> skipped reprocessing!
+        # Second run with new run_id & identical HTML + same detection_version: skipped!
         summary2, pages2 = asyncio.run(orchestrator.run_batch([targets[0]], scan_run_id="run_2"))
         self.assertEqual(summary2.status, "completed")
         self.assertEqual(summary2.pages_processed, 0)
         self.assertEqual(summary2.pages_unchanged, 1)
         self.assertEqual(len(pages2), 0)
+
+        # Resume same scan_run_id="run_1" after comp_2 is fixed: comp_1 skipped, comp_2 runs!
+        crawler._responses["comp_2"] = [
+            CrawledPage(
+                company_id="comp_2",
+                url="https://broken.vn/hoc-vien",
+                canonical_url="https://broken.vn/hoc-vien",
+                http_status=200,
+                raw_html=FIXTURE_UPDATED_ONLY_HTML,
+            )
+        ]
+        summary_resume, pages_resume = asyncio.run(orchestrator.run_batch(targets, scan_run_id="run_1"))
+        self.assertEqual(summary_resume.status, "completed")
+        self.assertEqual(summary_resume.companies_skipped_resumed, 1)
+        self.assertEqual(summary_resume.companies_attempted, 1)
+        self.assertEqual(summary_resume.companies_succeeded, 1)
+        self.assertEqual(len(pages_resume), 1)
+
+    def test_versioned_reprocessing_and_detector_json_output(self) -> None:
+        page_ok = CrawledPage(
+            company_id="comp_1",
+            url="https://abc.vn/tin-tuc/tim-doi-tac-dao-tao-power-bi",
+            canonical_url="https://abc.vn/tin-tuc/tim-doi-tac-dao-tao-power-bi",
+            http_status=200,
+            raw_html=FIXTURE_TRAINING_HTML,
+        )
+        store = InMemoryCheckpointStore()
+        crawler = _FakeCrawler({"comp_1": [page_ok]})
+        target = CompanyTarget(
+            company_id="comp_1",
+            company_name="ABC",
+            normalized_domain="abc.vn",
+            official_url="https://abc.vn",
+        )
+
+        def fake_detector(page):
+            return {
+                "intent": "looking_for_provider",
+                "demand_status": "confirmed",
+                "business_role": "buyer",
+                "qualification": "direct_demand",
+                "chunks_analyzed": len(page.chunks),
+            }
+
+        orch_v1 = PipelineOrchestrator(
+            crawler=crawler,
+            checkpoint_store=store,
+            detector=fake_detector,
+            detection_version="rules-v1",
+        )
+        summary_v1, pages_v1 = asyncio.run(orch_v1.run_batch([target], scan_run_id="run_v1"))
+        self.assertEqual(summary_v1.pages_processed, 1)
+        self.assertEqual(pages_v1[0].processing_status, "classified")
+        self.assertEqual(pages_v1[0].detection_version, "rules-v1")
+        self.assertEqual(pages_v1[0].detection_output["intent"], "looking_for_provider")
+        self.assertEqual(pages_v1[0].chunks[0].processing_status, "classified")
+
+        # Upgrading detection_version -> forces reprocessing even though content_hash is unchanged!
+        orch_v2 = PipelineOrchestrator(
+            crawler=crawler,
+            checkpoint_store=store,
+            detector=fake_detector,
+            detection_version="rules-v2",
+        )
+        summary_v2, pages_v2 = asyncio.run(orch_v2.run_batch([target], scan_run_id="run_v2"))
+        self.assertEqual(summary_v2.pages_reprocessed, 1)
+        self.assertEqual(summary_v2.pages_unchanged, 0)
+        self.assertEqual(pages_v2[0].detection_version, "rules-v2")
+
+        # Verify JSON output helper serializes cleanly
+        json_text = serialize_run_output(summary_v2, pages_v2)
+        self.assertIn("looking_for_provider", json_text)
+        self.assertIn("rules-v2", json_text)
 
 
 if __name__ == "__main__":

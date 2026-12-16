@@ -8,7 +8,13 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
-from app.contracts import CrawledPage, LanguageCode, ProcessedPage
+from app.contracts import (
+    ContentChunk,
+    CrawledPage,
+    LanguageCode,
+    ProcessedPage,
+    ProcessingStatus,
+)
 from app.crawling.upstream_adapter import (
     nfc,
     upstream_page_date,
@@ -244,8 +250,85 @@ def make_page_id(company_id: str, canonical_url: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
+def build_chunks(
+    clean_text: str,
+    paragraphs: list[str],
+    *,
+    section_heading: str | None = None,
+    max_chunk_chars: int = 4000,
+    max_chunks_per_page: int = 10,
+) -> tuple[list[ContentChunk], bool, int]:
+    """Split clean_text into bounded chunks with exact char offsets and truncation tracking.
+
+    Guarantees that if content exceeds (max_chunk_chars * max_chunks_per_page),
+    `truncated=True` and `unprocessed_char_count > 0` are recorded so downstream
+    detection never mistakes truncated pages for full-page negatives (T02 Section 3.4).
+    """
+    if not clean_text:
+        return [], False, 0
+
+    chunks: list[ContentChunk] = []
+    total_len = len(clean_text)
+    cursor = 0
+    chunk_index = 0
+
+    # Walk clean_text using paragraph boundaries ("\n\n") when possible
+    while cursor < total_len and chunk_index < max_chunks_per_page:
+        remaining = total_len - cursor
+        if remaining <= max_chunk_chars:
+            end = total_len
+        else:
+            window_end = cursor + max_chunk_chars
+            # Prefer breaking on paragraph boundary, then sentence/space
+            split_at = clean_text.rfind("\n\n", cursor, window_end)
+            if split_at <= cursor:
+                split_at = clean_text.rfind(". ", cursor, window_end)
+                if split_at > cursor:
+                    split_at += 1
+            if split_at <= cursor:
+                split_at = clean_text.rfind(" ", cursor, window_end)
+            if split_at <= cursor:
+                split_at = window_end
+            end = split_at
+
+        chunk_text = clean_text[cursor:end].strip()
+        if chunk_text:
+            actual_start = clean_text.find(chunk_text, cursor, end)
+            if actual_start == -1:
+                actual_start = cursor
+            actual_end = actual_start + len(chunk_text)
+            chunks.append(
+                ContentChunk(
+                    chunk_index=chunk_index,
+                    text=chunk_text,
+                    char_start=actual_start,
+                    char_end=actual_end,
+                    section_heading=section_heading,
+                    processing_status="pending",
+                )
+            )
+            chunk_index += 1
+
+        cursor = end
+        while cursor < total_len and clean_text[cursor] in ("\n", " "):
+            cursor += 1
+
+    unprocessed_chars = max(0, total_len - cursor)
+    truncated = unprocessed_chars > 0
+    return chunks, truncated, unprocessed_chars
+
+
 class ContentProcessor:
-    """Transforms CrawledPage into normalized, evidence-ready ProcessedPage."""
+    """Transforms CrawledPage into normalized, chunked, evidence-ready ProcessedPage."""
+
+    def __init__(
+        self,
+        *,
+        max_chunk_chars: int = 4000,
+        max_chunks_per_page: int = 10,
+    ) -> None:
+        self.max_chunk_chars = max_chunk_chars
+        self.max_chunks_per_page = max_chunks_per_page
 
     def process(self, page: CrawledPage, normalized_domain: str = "") -> ProcessedPage:
         parser = _PageStructureParser()
@@ -301,12 +384,22 @@ class ContentProcessor:
             )
             published_at = _extract_iso_date(upstream_page_date(sanitized_html, canonical_url))
 
-        # 5. Language, page_type, hash, low_context
+        # 5. Chunking with input limits & truncation tracking (T02 Section 3.4)
+        chunks, truncated, unprocessed_chars = build_chunks(
+            clean_text,
+            paragraphs,
+            section_heading=section_heading,
+            max_chunk_chars=self.max_chunk_chars,
+            max_chunks_per_page=self.max_chunks_per_page,
+        )
+
+        # 6. Language, page_type, hash, low_context, processing_status
         language = detect_language(clean_text)
         page_type = infer_page_type(canonical_url)
         content_hash = compute_content_hash(clean_text) if clean_text else ""
         word_count = len(clean_text.split())
         low_context = len(clean_text) < 120 or word_count < 20
+        proc_status: ProcessingStatus = "partial_truncated" if truncated else "processed"
 
         return ProcessedPage(
             page_id=make_page_id(page.company_id, canonical_url),
@@ -316,11 +409,15 @@ class ContentProcessor:
             clean_text=clean_text,
             section_heading=section_heading,
             paragraphs=paragraphs,
+            chunks=chunks,
+            truncated=truncated,
+            unprocessed_char_count=unprocessed_chars,
             language=language,
             page_type=page_type,
             published_at=published_at,
             fetched_at=page.fetched_at,
             content_hash=content_hash,
             low_context=low_context,
+            processing_status=proc_status,
             discovered_attachments=list(page.discovered_attachments),
         )
