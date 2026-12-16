@@ -188,6 +188,24 @@ Ví dụ:
 
 Nhóm này bao gồm cả nội dung từ nhà cung cấp đào tạo nhằm tránh nhầm lẫn giữa bên bán và bên mua.
 
+## 3.7. Chuyển Intent thành logic phân loại (Hải)
+
+Giữ nguyên sáu mã Intent tại mục 3.1–3.6. Logic phân loại nhận từng hoạt động có evidence riêng; không gán một Intent duy nhất cho toàn trang hoặc toàn doanh nghiệp.
+
+| Intent | Điều kiện cần kiểm tra trong nội dung | Trường hợp dễ nhầm |
+|---|---|---|
+| `looking_for_provider` | Có hành động tìm/thuê đơn vị hoặc chuyên gia bên ngoài phục vụ đào tạo và xác định bên có nhu cầu | Lời quảng cáo của provider, lời mời cùng tổ chức sự kiện chưa chứng minh mua dịch vụ |
+| `internal_training` | Có nhu cầu/kế hoạch phát triển năng lực nhân sự nội bộ; chưa có bằng chứng thuê bên ngoài | Hoạt động đào tạo đã hoàn thành không chứng minh đang tìm provider mới |
+| `hiring_trainer_expert` | Công việc có nhiệm vụ giảng dạy/đào tạo; kiểm tra là tuyển nhân viên hay thuê dịch vụ | “AI trainer” có thể là người gán nhãn/huấn luyện mô hình, không đào tạo con người |
+| `workshop_event` | Có hoạt động chia sẻ/đào tạo; cần kiểm tra đối tượng tham dự và mục đích | Sự kiện quảng bá cho khách hàng không mặc định là buyer demand |
+| `technology_adoption` | Doanh nghiệp thực sự triển khai/ứng dụng công nghệ thuộc phạm vi, chưa có evidence về đào tạo | Tin giới thiệu sản phẩm hoặc bài phân tích công nghệ chung không chứng minh doanh nghiệp đang ứng dụng |
+| `not_training_demand` | Đã đọc được nội dung và có căn cứ loại trừ theo T03/T04 | Không dùng nhãn này cho lỗi tải trang, lỗi AI, nội dung chưa xử lý hoặc thiếu ngữ cảnh |
+
+- **Thứ tự xử lý:** Tách hoạt động và chủ thể → nhận diện hành động → xác định role → gán intent → xác định status và qualification → kiểm tra topic/evidence. Nếu có bằng chứng rõ về thuê bên ngoài, áp dụng Rule 01; không ưu tiên nhãn chỉ vì từ khóa xuất hiện trước.
+- **Một hoạt động nhiều cách diễn đạt:** Thông báo workshop đồng thời tìm đơn vị đào tạo bên ngoài được xét theo Rule 01, không nhân bản cùng hoạt động thành hai lead. Hai hoạt động riêng biệt trên một trang giữ evidence và nhãn riêng.
+- **Hybrid:** Rules nhận diện ứng viên và điều kiện rõ ràng; AI hỗ trợ ngữ cảnh còn khó nếu được duyệt. Cả hai phải qua cùng kiểm tra evidence và tính nhất quán. `page_type`, ngành nghề và confidence chỉ hỗ trợ; không thay bằng chứng về người mua, đối tượng học hoặc việc thuê bên ngoài.
+- **Không ép Intent:** Sáu Intent chưa có giá trị `unknown`. Nếu không đủ dữ liệu gán một trong sáu mã, giữ kết quả xử lý/review theo contract T02, chưa phát hành signal hợp lệ; không dùng `not_training_demand` thay cho “chưa biết”.
+
 # 4. DEMAND STATUS – TRẠNG THÁI NHU CẦU
 
 Status trả lời câu hỏi: **Nhu cầu hoặc hoạt động đào tạo đang ở giai đoạn nào?**
@@ -208,6 +226,12 @@ Quy tắc:
 3. `ongoing` và `completed` mô tả hoạt động đào tạo, không mặc định là cơ hội bán hàng mới.
 4. `uncertain` dành cho trường hợp có tín hiệu liên quan nhưng chưa đủ bằng chứng.
 5. `unknown` dành cho trường hợp không thể xác định trạng thái từ nội dung thu thập.
+
+### Biểu diễn Status trong classifier (Hải)
+
+- Trong output kỹ thuật dùng tên `demand_status`, ánh xạ nguyên giá trị `status` của T03 theo contract T02. `processing_status=classified` chỉ có nghĩa đã xử lý hợp lệ, không đồng nghĩa `demand_status=confirmed` hoặc `qualification=direct_demand`.
+- `uncertain` dùng khi có tín hiệu liên quan nhưng căn cứ về nhu cầu còn yếu; `unknown` dùng khi nguồn không cung cấp đủ thông tin để xác định giai đoạn. Thiếu ngày đăng giữ `published_at=null`, không tự động biến hoạt động thành `planned` hoặc `confirmed`.
+- `[!]` **Tuyển – ưu tiên khi Status chồng lấn:** Nội dung “đang tìm đơn vị để đào tạo quý tới” vừa có evidence nhu cầu rõ (`confirmed`) vừa có kế hoạch tương lai (`planned`). Đề xuất ưu tiên giai đoạn được mô tả cụ thể (`planned`/`ongoing`/`completed`), dùng `confirmed` khi rõ nhu cầu nhưng không có giai đoạn cụ thể hơn; cần Tuyển xác nhận trước khi đưa thành rule/nhãn chuẩn đánh giá. Khi chưa chốt, giữ ứng viên cần review, không tự quyết nhãn chuẩn cho ca này.
 
 # 5. BUSINESS ROLE – VAI TRÒ CỦA DOANH NGHIỆP
 
@@ -249,6 +273,13 @@ Quy tắc gán:
 
 Qualification không thay thế Intent, Status hoặc Business Role. Đây là một chiều đánh giá riêng để phân biệt giá trị nghiệp vụ.
 
+### Kiểm tra tính nhất quán nhãn (Hải)
+
+- `direct_demand` cần evidence về thuê/mua dịch vụ đào tạo bên ngoài và vai trò phù hợp; không suy ra từ `confirmed`, confidence cao hoặc tổng điểm cao.
+- `business_role` gán theo từng hoạt động; chưa rõ người mua/người bán thì giữ `unknown` và cần review. Không loại cả doanh nghiệp chỉ vì một hoạt động có role `provider`.
+- `qualification` giữ bốn mã hiện có, không tự thêm `unknown` hoặc dùng `excluded` để biểu diễn thiếu thông tin. Nếu chưa đủ cơ sở chọn qualification, giữ ứng viên ở kết quả review, chưa ghi vào danh sách signal hợp lệ.
+- `[!]` **Tuyển – qualification của tuyển trainer/workshop:** Mục 6 yêu cầu đánh giá theo vai trò và mục đích nhưng chưa quy định đầy đủ kết quả cho trainer tuyển nội bộ (`employer`) hoặc workshop chưa rõ audience. Đề xuất chưa cho phép `direct_demand` khi thiếu evidence thuê bên ngoài; cần Tuyển chốt bảng qualification cho các ca này trước khi tạo nhãn chuẩn và tự động scoring.
+
 # 7. POSITIVE EXAMPLES – TRƯỜNG HỢP CÓ GIÁ TRỊ
 
 | Nội dung công khai | Intent | Status | Role | Qualification |
@@ -259,6 +290,8 @@ Qualification không thay thế Intent, Status hoặc Business Role. Đây là m
 | Đang triển khai chương trình nâng cao năng lực Data cho nhân viên | internal_training | ongoing | buyer | potential_demand |
 | Tổ chức workshop Power BI cho đội ngũ phân tích nội bộ | workshop_event | planned | buyer | potential_demand |
 | Tìm đối tác cùng triển khai chương trình đào tạo AI | looking_for_provider | confirmed | buyer | direct_demand |
+
+- `[!]` **Tuyển – ví dụ hợp tác ở dòng cuối:** “Cùng triển khai” chưa phân biệt thuê dịch vụ cho nhân viên với cùng tổ chức chương trình. Theo mục 5, có thể là `partner`; đề xuất chỉ giữ bộ nhãn buyer/direct khi bổ sung bằng chứng thuê đào tạo cho nhân sự. Chờ Tuyển xác nhận cách sửa ví dụ; chưa dùng dòng này làm nhãn chuẩn H02.
 
 # 8. NEGATIVE EXAMPLES – TRƯỜNG HỢP KHÔNG PHẢI NHU CẦU
 
@@ -283,6 +316,25 @@ Qualification không thay thế Intent, Status hoặc Business Role. Đây là m
 | Công ty đề cập đến nhu cầu đào tạo từ nhiều năm trước | Có thể đã hết hiệu lực | Đánh giá freshness |
 
 Nguyên tắc: Nếu không đủ bằng chứng, hệ thống phải giữ trạng thái chưa xác định thay vì tự động kết luận doanh nghiệp có nhu cầu mua dịch vụ.
+
+## 9.1. Các ca kiểm tra phân loại đề xuất (Hải)
+
+Các câu dưới đây là ví dụ synthetic để kiểm tra logic, không thay thế mẫu website có URL và nhãn được review trong H02.
+
+| Nội dung minh họa | Phân loại/hướng xử lý theo baseline | Lỗi cần tránh |
+|---|---|---|
+| “Tìm đơn vị bên ngoài đào tạo Power BI cho 30 nhân viên.” | `looking_for_provider`, `confirmed`, `buyer`, `direct_demand`; topic theo T04 | Chỉ gán topic mà bỏ qua evidence mua dịch vụ |
+| “Dự kiến đào tạo Python nội bộ vào quý tới.” | `internal_training`, `planned`, `buyer`, `potential_demand` | Tự suy ra thuê bên ngoài |
+| “Đã hoàn thành đào tạo SQL cho nhân viên năm ngoái.” | Hoạt động nội bộ, `completed`; không chứng minh nhu cầu mua mới | Dùng ngày crawl để làm hoạt động cũ thành mới |
+| “Trung tâm mở bán khóa AI cho doanh nghiệp.” | `not_training_demand`, `provider`, `excluded`; status theo thông tin thực có | Nhầm provider thành buyer |
+| “Công ty đang triển khai GenAI trong vận hành.” | `technology_adoption`, `contextual_signal`; status nhu cầu `uncertain`, role chưa rõ thì `unknown` | Lấy “đang triển khai” làm `ongoing` của một khóa đào tạo không tồn tại |
+| “Tuyển AI Trainer để gán nhãn và đánh giá phản hồi mô hình.” | Không chứng minh đào tạo con người; không gán `hiring_trainer_expert` chỉ từ tên vị trí | Nhầm huấn luyện mô hình với đào tạo nhân viên |
+| “Tổ chức workshop AI”, không rõ đối tượng | Có thể nhận diện `workshop_event`; role/qualification chưa rõ thì giữ review | Ép thành buyer/direct để đủ schema |
+| Trang chỉ có link PDF mời thầu, chưa đọc nội dung | Lưu URL/metadata, chưa có bằng chứng nội dung để phân loại | Dùng tên file thay toàn bộ thông báo |
+| Một trang có chương trình bán khóa học và nhu cầu đào tạo nhân viên riêng | Tách hai hoạt động, kiểm tra role/evidence độc lập | Loại toàn trang vì có provider promotion |
+
+- **Đánh giá Positive/Negative hiện có:** Các ví dụ tìm provider, đào tạo nội bộ, tuyển dụng thông thường và quảng bá khóa học có thể chuyển thành ca kiểm tra. Nhãn còn phụ thuộc ngữ cảnh phải giữ review; không coi mọi dòng ví dụ là ground truth đã được cả team chốt.
+- `[!]` **Tuyển – giới hạn `technology_adoption`:** Ví dụ ERP tại mục 8 là `not_training_demand`, trong khi mục 3.5 và Rule 05 cho phép giữ triển khai công nghệ là tín hiệu bối cảnh. Cần Tuyển xác nhận ranh giới nội dung ERP ngoài phạm vi và triển khai công nghệ thuộc phạm vi T04; không tự đổi baseline hoặc dùng ví dụ này làm nhãn chuẩn khi thiếu ngữ cảnh.
 
 # 10. EVIDENCE REQUIREMENTS – YÊU CẦU BẰNG CHỨNG
 
@@ -330,7 +382,26 @@ Nguyên tắc:
 
 **Điểm `[!]` cần team xác nhận trong T03:**
 - `[x]` **(Tuyển & Hải):** Độ dài đề xuất cho `evidence_text` (ví dụ 1–3 câu hoặc 1 đoạn văn kèm tiêu đề mục `section_heading`) để đủ ngữ cảnh kiểm chứng mà không lưu quá dài. **Tuyển xác nhận**
-- `[!]` **(Hải):** Xác nhận có cần Content Processing truyền kèm `section_heading` và danh sách `paragraphs` cùng với `clean_text` để trích xuất `evidence_text` nguyên văn và xử lý trang nhiều tín hiệu không.
+- `[x]` **(Hải):** Xác nhận dùng `clean_text`, `paragraphs`, `section_heading` và `chunks` kèm offsets từ `ProcessedPage` theo T02. `section_heading` hiện chỉ là một tiêu đề trang, không bảo đảm heading riêng cho từng đoạn; dùng làm ngữ cảnh, không tự biến thành quote.
+
+## 10.2. Xác thực Evidence và biểu diễn đầu ra (Hải)
+
+- **Khả thi với contract hiện có:** Kiểm tra `evidence_text` nguyên văn trên `clean_text` đúng `page_id`/`content_hash`; offsets cấp trang phải trỏ đúng chuỗi và vùng chunk tham chiếu. Nội dung chuẩn hóa Unicode/khoảng trắng trước khi tính hash, không tiếp tục chuẩn hóa quote theo cách khác rồi bỏ qua sai lệch.
+- **Giữ đủ ngữ cảnh:** Áp dụng quy ước 1–3 câu hoặc một đoạn văn Tuyển đã xác nhận. Evidence cần giữ chủ thể, người học, hành động và các yếu tố phủ định/thời gian có ảnh hưởng. Khi ranh giới chunk làm mất ngữ cảnh, giữ review thay vì ghép câu không liên tục thành quote.
+- **Phân biệt lỗi với thiếu thông tin nghiệp vụ:** Quote sai, sai schema, refusal hoặc timeout là lỗi xử lý kỹ thuật; không biến thành `demand_status=uncertain` hoặc `not_training_demand`. Nội dung đọc thành công nhưng còn mơ hồ dùng nhãn nghiệp vụ và trạng thái review phù hợp.
+- **Cấu trúc đầu ra:** Dùng JSON contract tại T02 mục 3.5, không định nghĩa một schema khác trong T03. Mapping các chiều nghiệp vụ như sau:
+
+| T03 | Trường output T02 | Quy tắc |
+|---|---|---|
+| Demand Intent | `intent` | Sáu mã tại mục 3; không tự thêm intent |
+| Demand Status | `demand_status` | Sáu giá trị tại mục 4; độc lập với tiến độ xử lý |
+| Business Role | `business_role` | Năm giá trị tại mục 5; gán theo từng hoạt động |
+| Qualification | `qualification` | Bốn giá trị tại mục 6; thiếu căn cứ giữ ứng viên review |
+| Topic | `topics` | Mảng mã T04; cùng hoạt động nhiều topic không thành nhiều lead |
+| Evidence | `evidence_text`, `evidence_start`, `evidence_end`, `chunk_indexes` | Nguyên văn và truy ngược được về nội dung nguồn |
+| Chất lượng xử lý | `processing_status`, `review_status`, `review_reasons` | Theo T02; không thay thế hoặc sửa nhãn nghiệp vụ |
+
+- **Kiểm tra H05/H06:** Có ca quote mismatch, sai vị trí với câu lặp lại, nội dung phủ định, nhiều hoạt động trên cùng trang, lịch sử đào tạo và chunk bị cắt. Đánh giá lỗi từng chiều intent/status/role/qualification, ngoài việc kiểm tra quote tồn tại; confidence và ngưỡng review theo T02, chờ dữ liệu thực nghiệm trước khi Tuyển chốt.
 
 # 11. BUSINESS DECISION RULES – QUY TẮC NGHIỆP VỤ
 
@@ -430,16 +501,25 @@ Quy ước:
 
 ## 14.2. Hải – AI Detection & Data Quality
 
-- [ ] Review khả năng chuyển Demand Intent thành nhãn phân loại kỹ thuật.
-- [ ] Review cách biểu diễn Demand Status, Business Role và Qualification.
-- [ ] Đánh giá các Positive/Negative/Ambiguous Examples.
-- [ ] Tìm các trường hợp dễ gây nhầm lẫn giữa các Intent.
-- [ ] Kiểm tra yêu cầu Evidence có thể thực hiện được không.
-- [ ] Đề xuất các trường hợp cần trả về uncertain/unknown.
-- [ ] Đề xuất cấu trúc đầu ra phục vụ Classification Module.
-- [ ] Kiểm tra khả năng áp dụng Hybrid Rule-based + AI.
-- [ ] Ghi nhận các vấn đề nghiệp vụ cần Tuyển xác nhận.
-- [ ] Bổ sung đề xuất trực tiếp vào T03.
+- [x] Review khả năng chuyển Demand Intent thành nhãn phân loại kỹ thuật.
+- [x] Review cách biểu diễn Demand Status, Business Role và Qualification.
+- [x] Đánh giá các Positive/Negative/Ambiguous Examples.
+- [x] Tìm các trường hợp dễ gây nhầm lẫn giữa các Intent.
+- [x] Kiểm tra yêu cầu Evidence có thể thực hiện được không.
+- [x] Đề xuất các trường hợp cần trả về uncertain/unknown.
+- [x] Đề xuất cấu trúc đầu ra phục vụ Classification Module.
+- [x] Kiểm tra khả năng áp dụng Hybrid Rule-based + AI.
+- [x] Ghi nhận các vấn đề nghiệp vụ cần Tuyển xác nhận.
+- [x] Bổ sung đề xuất trực tiếp vào T03.
+
+**Phạm vi review:** Đã bổ sung logic phân loại, các trường hợp dễ nhầm, khả năng kiểm chứng evidence và mapping sang contract T02. Checklist này ghi nhận review thiết kế; chưa xác nhận classifier đã triển khai hoặc tập đánh giá thực tế đã hoàn thành.
+
+**Các điểm `[!]` Hải ghi nhận trong T03 và đang chờ Tuyển chốt:**
+
+1. `[!]` **(Mục 4)** Ưu tiên `confirmed` với `planned`/`ongoing`/`completed` khi một nội dung thỏa nhiều trạng thái.
+2. `[!]` **(Mục 6)** Qualification cho tuyển trainer nội bộ và workshop chưa rõ audience; chưa có quy tắc đủ để tự gán nhãn chuẩn.
+3. `[!]` **(Mục 7)** Ví dụ “cùng triển khai chương trình đào tạo” chưa phân biệt buyer với partner.
+4. `[!]` **(Mục 9.1)** Ranh giới ví dụ ERP bị loại trừ với `technology_adoption` được giữ làm bối cảnh theo phạm vi T04.
 
 ## 14.3. Phước – Crawler & Pipeline Engineering
 
@@ -454,7 +534,7 @@ Quy ước:
 
 **Các điểm `[!]` Phước ghi nhận trong T03 (Mục 10.1) đang chờ team chốt trước khi sign-off:**
 1. `[x]` **(Tuyển & Hải)** Quy ước độ dài `evidence_text` (1–3 câu hoặc 1 đoạn văn kèm `section_heading`). 
-2. `[!]` **(Hải)** Xác nhận cần truyền `section_heading` và `paragraphs` cùng `clean_text` cho trang nhiều tín hiệu.
+2. `[x]` **(Hải)** Xác nhận dùng `section_heading`, `paragraphs`, `clean_text` và `chunks` có offsets theo T02; heading hiện chỉ hỗ trợ ngữ cảnh.
 
 ## 14.4. Dũng – Discovery & Data Infrastructure
 
@@ -495,7 +575,7 @@ Quy ước:
 - [x] Có ví dụ tích cực, tiêu cực và trường hợp chưa rõ.
 - [x] Có Business Decision Rules.
 - [x] Có Evidence Requirements.
-- [ ] Hải xác nhận khả năng chuyển taxonomy thành Classification Logic.
+- [x] Hải xác nhận khả năng chuyển taxonomy thành Classification Logic; các ca chồng lấn và quy tắc nghiệp vụ chưa đủ rõ đã ghi `[!]` chờ Tuyển chốt, chưa nghiệm thu logic production.
 - [ ] Dũng xác nhận khả năng lưu trữ dữ liệu cần thiết.
 - [ ] Phước xác nhận khả năng thu thập bằng chứng từ website.
 - [ ] Tuyển xử lý các góp ý và xác nhận Business Acceptance.
@@ -521,5 +601,6 @@ Hoàn thành T03 không có nghĩa là đã triển khai xong AI Classifier. Đ�
 | Version | Date | Changes | Author |
 |---|---|---|---|
 | V1.0 | 15/12/2026 | Initial Business Demand Taxonomy and Business Owner baseline | Tuyển |
+| V1.0 | 16/12/2026 | Hải review logic Intent/Status/Role/Qualification, Evidence, mapping T02 và các điểm cần PIC xác nhận | Hải |
 
 **Document status:** Business Owner Draft Completed – Pending Team Review
