@@ -346,13 +346,15 @@ Phạm vi trách nhiệm:
 |---|---|---|
 | H01 – Taxonomy chi tiết | Logic Intent/Status/Role/Qualification và topic/negative rules chuyển được thành rule | Đã bổ sung review vào T03/T04; còn ca `[!]` cần Tuyển chốt, chưa nghiệm thu H01 toàn bộ |
 | H02 – Evaluation dataset | Mẫu website công khai có URL, snapshot/hash, nhãn chuẩn, evidence và lý do | Chưa có tập gán nhãn thực tế trong phần cập nhật; cần thu thập và review theo mục 7.5 |
-| H03 – Prompt/schema | Output theo contract T02, xử lý sai schema/refusal và các ca mơ hồ | Đã có contract thiết kế; chưa có prompt/model và validator chạy thực tế được nghiệm thu |
+| H03 – Prompt/schema | Output theo contract T02, xử lý sai schema/refusal và các ca mơ hồ | Đã có schema Pydantic/JSON Schema và kiểm thử tại `app/detection/schema.py`; còn prompt, adapter xử lý refusal và tích hợp theo phần được duyệt |
 | H04 – Classifier API | Adapter provider/model được duyệt, giới hạn đầu vào, usage/cost và lỗi | Chờ phê duyệt provider/model và ngân sách phù hợp; không mặc định bật AI trả phí |
-| H05 – Evidence validator | Quote đúng nguồn/hash/offsets và hỗ trợ kết luận, ca mismatch/thiếu ngữ cảnh | Quy tắc đã bổ sung T02/T03; chưa có module validator và báo cáo kiểm thử Detection |
+| H05 – Evidence validator | Quote đúng nguồn/hash/offsets và hỗ trợ kết luận, ca mismatch/thiếu ngữ cảnh | Đã có kiểm tra nguồn/hash/chunk/quote tại `app/detection/validation.py` và test; phần ngữ nghĩa, dữ liệu thực và tích hợp còn tiếp tục |
 | H06 – Quality report | So sánh Rules/Hybrid, false positive/negative, đề xuất threshold có dữ liệu | Chưa có báo cáo đo; phụ thuộc H02, baseline chạy được và PIC review |
 | H07 – Integration | Contract/sample JSON, ca kiểm thử Classification → Scoring → Persistence | Thiết kế tại T02/T05; chờ Phước/Dũng tích hợp validator, checkpoint và schema |
 
 Scoring thực thi theo policy T05 do Tuyển chốt; Hải phụ trách chất lượng đầu vào/logic và phối hợp Phước tích hợp, Dũng lưu trữ. Không chuyển quyền quyết định trọng số/ngưỡng sang classifier.
+
+**Tiến độ kỹ thuật đợt 1 (Hải – 16/12/2026):** Triển khai phần schema H03 và kiểm chứng nguồn/evidence H05 trong `app/detection/`, kiểm thử tại `tests/test_detection_contract.py`. Lệnh `.venv/Scripts/python.exe -m unittest discover -s tests -v` đạt **37/37 tests** (25 test Detection mới và 12 test crawler/pipeline hiện có), không gọi AI/mạng ngoài trong test. Đã kiểm tra sai schema/enum/kiểu dữ liệu, confidence không hợp lệ, trạng thái chunk mâu thuẫn, quote/offset/hash/nguồn sai, nội dung chưa đọc và bảo toàn kết quả tốt khi chunk khác lỗi. Đây là kết quả kiểm thử kỹ thuật bằng dữ liệu synthetic, chưa phải báo cáo chất lượng nghiệp vụ H06 hoặc nghiệm thu H03/H05 toàn bộ.
 
 ### 5.4. Tuyển – Phụ trách sản phẩm và nghiệp vụ
 
@@ -691,7 +693,7 @@ Mỗi phương án cần có:
 **Các điểm `[!]` Hải ghi nhận trong T06:**
 
 1. `[!]` **(GĐ 3 – Tuyển & Hải)** Chốt các ranh giới nhãn/topic và scoring còn mở tại T03–T05 trước khi dùng các ca đó làm rule/nhãn chuẩn production.
-2. `[!]` **(Mục 5.3, 7.5 – Hải)** Thực hiện H02, baseline Rules/validator, H06 và cung cấp báo cáo thực nghiệm; các đầu ra hiện còn ở mức thiết kế.
+2. `[!]` **(Mục 5.3, 7.5 – Hải)** Tiếp tục H02, baseline Rules, prompt và H06. Phần schema và kiểm chứng nguồn/evidence đã có module/test ở đợt 1; còn ngữ nghĩa, dữ liệu thực và tích hợp, chưa nghiệm thu toàn bộ.
 3. `[!]` **(Mục 7.5, 8.5 – Tuyển & Hải)** Chốt cỡ mẫu, threshold và tiêu chí chấp nhận sau khi có dữ liệu.
 4. `[!]` **(GĐ 3, Mục 5.3 – Tuyển/Hải)** Xác nhận provider/model, giới hạn token/usage và ngân sách được duyệt trước thử nghiệm API có phí.
 5. `[!]` **(Mục 9.5 – Phước & Dũng, Hải phối hợp)** Tích hợp output, trạng thái chunk, SQL/checkpoint/phiên bản và kiểm chứng resume không bỏ sót Detection lỗi.
