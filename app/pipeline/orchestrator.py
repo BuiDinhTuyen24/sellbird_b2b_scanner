@@ -143,6 +143,10 @@ class PipelineOrchestrator:
                          pages_reprocessed=0, pages_js_skipped=0, pages_truncated=0)
             attempted = False
             try:
+                # Verification can be revoked after a previous completed run.
+                # Check it before either checkpoint reuse or any crawler call.
+                if target.verification_status != "verified":
+                    raise ValueError("company_unverified")
                 getter = getattr(self.store, "get_company_status", None)
                 previous_company = getter(run_id, target.company_id) if callable(getter) else None
                 if (previous_company is not None and previous_company.status == "completed"
@@ -280,7 +284,8 @@ class PipelineOrchestrator:
                 result = DomainRunResult(
                     company_id=target.company_id, normalized_domain=target.normalized_domain,
                     status="failed", processing_key=self.processing_key,
-                    error="domain_processing_failed", **stats,
+                    error=("company_unverified" if target.verification_status != "verified"
+                           else "domain_processing_failed"), **stats,
                 )
             try:
                 self.store.mark_company_status(run_id, result)

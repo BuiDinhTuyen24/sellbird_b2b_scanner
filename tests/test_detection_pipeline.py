@@ -166,6 +166,41 @@ class PageEngineTests(unittest.TestCase):
 
 
 class PipelineIntegrationTests(unittest.TestCase):
+    def test_unverified_company_cannot_crawl_or_reuse_completed_checkpoint(self) -> None:
+        crawler = OfflineCrawler()
+        store = InMemoryCheckpointStore()
+        pipeline = PipelineOrchestrator(crawler=crawler, detector=RulesPageDetector(), checkpoint_store=store)
+        for with_checkpoint in (False, True):
+            with self.subTest(with_checkpoint=with_checkpoint):
+                run = f"verification-{with_checkpoint}"
+                if with_checkpoint:
+                    asyncio.run(pipeline.run_batch([TARGET], scan_run_id=run))
+                calls_before = crawler.calls
+                saved_before = len(store.saved_pages)
+                unverified = TARGET.model_copy(update={"verification_status": "unverified"})
+                summary, pages = asyncio.run(pipeline.run_batch([unverified], scan_run_id=run))
+                self.assertEqual(crawler.calls, calls_before)
+                self.assertEqual(len(store.saved_pages), saved_before)
+                self.assertEqual(pages, [])
+                self.assertEqual(summary.status, "failed")
+                self.assertEqual(summary.companies_attempted, 1)
+                self.assertEqual(summary.companies_failed, 1)
+                self.assertEqual(summary.companies_skipped_resumed, 0)
+                self.assertEqual(summary.domain_results[0].error, "company_unverified")
+                self.assertEqual(store.get_company_status(run, "c1").status, "failed")
+
+    def test_unverified_company_does_not_stop_verified_company_in_batch(self) -> None:
+        crawler = OfflineCrawler()
+        pipeline = PipelineOrchestrator(crawler=crawler, detector=RulesPageDetector())
+        unverified = TARGET.model_copy(update={"company_id": "unverified", "verification_status": "unverified"})
+        summary, pages = asyncio.run(pipeline.run_batch([unverified, TARGET]))
+        self.assertEqual(crawler.calls, 1)
+        self.assertEqual(summary.status, "partial")
+        self.assertEqual(summary.companies_failed, 1)
+        self.assertEqual(summary.companies_succeeded, 1)
+        self.assertEqual(len(pages), 1)
+        self.assertTrue(all(page.company_id == TARGET.company_id for page in pages))
+
     def run_pipeline(self, pipeline, run="run-1"):
         return asyncio.run(pipeline.run_batch([TARGET], scan_run_id=run))
 

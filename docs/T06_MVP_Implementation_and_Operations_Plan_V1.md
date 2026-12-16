@@ -615,6 +615,14 @@ Các chỉ số cần theo dõi:
 - **Re-score:** Freshness tính một lần tại `scored_at` theo quyết định T05; rerun không tự làm mới điểm. Khi thay policy/đầu vào, re-score có chủ đích cần giữ lịch sử và không thay bản chất nhãn.
 - `[!]` **Phước & Dũng, Hải phối hợp:** Review tích hợp H07 và lưu nguyên output v2/chunk reviews, phiên bản, key/layout trong checkpoint Supabase. Nhánh SQL D04 mới của Dũng đã được đối chiếu nhưng chưa merge tại thời điểm này; chưa sửa migration hoặc truy cập DB thật. Bộ đếm/coverage và persistence thực vẫn cần kiểm chứng.
 
+### Chốt phiên làm việc 16/12/2026 – Hải
+
+- `[x]` Review PR #2 của Dũng tại `f3ed994` với Detection H07 trên main; kết quả chi tiết và ca tái hiện ghi trực tiếp trong T02, mục 3.5 «Review PR #2 của Dũng – bàn giao Detection».
+- `[x]` Bổ sung guard H07: company `unverified` không được gọi crawler hoặc dùng lại checkpoint completed; ghi lỗi kỹ thuật riêng, không tạo tín hiệu âm tính và không chặn company hợp lệ khác trong batch.
+- `[x]` Kiểm thử offline: 118/118 tests trên main; kết hợp thêm 4 tests Discovery của PR đạt 122/122. Không gọi Serper/AI trả phí, không áp dụng SQL lên database thật; chưa merge PR #2.
+- `[!]` **Dũng, Phước phối hợp:** Sửa xác minh chính chủ/kiểm tra scheme của URL; thống nhất lưu key/counter H07 và kiểm thử round-trip checkpoint. Xác nhận database mới hay đã có schema để chọn cách áp dụng SQL an toàn. Các test hiện có chưa thay thế kiểm thử các điểm này.
+- `[!]` **Tuyển & Hải:** 12 trích đoạn pilot H02 vẫn chờ duyệt nhãn; H04 chờ model/API/ngân sách; H06 chờ tập chuẩn độc lập và báo cáo chất lượng trước khi chốt threshold. Đóng phiên làm việc hôm nay không đồng nghĩa hoàn thành H01–H07 hoặc nghiệm thu MVP.
+
 ## 10. Chi phí và phương án mở rộng
 
 ### 10.1. Nguyên tắc ngân sách
