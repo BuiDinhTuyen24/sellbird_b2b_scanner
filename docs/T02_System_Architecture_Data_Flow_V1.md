@@ -348,12 +348,14 @@ our employees in AI.
 |---|---|
 | `Verification → Crawler` | `company_id`, `company_name`, `normalized_domain`, `official_url`, `verification_status` |
 | `Crawler → Content Processing` | `company_id`, `url`, `canonical_url`, `http_status`, `raw_html`, `fetched_at`, `crawl_status`, `crawl_error` |
-| `Content Processing → Demand Detection` | `page_id`, `company_id`, `canonical_url`, `page_title`, `clean_text`, `paragraphs` (tùy chọn), `language`, `published_at`, `fetched_at`, `content_hash` |
+| `Content Processing → Demand Detection` | `page_id`, `company_id`, `canonical_url`, `page_title`, `clean_text`, `paragraphs`, `chunks` (kèm offsets), `truncated`, `unprocessed_char_count`, `language`, `published_at`, `fetched_at`, `content_hash` |
 
-- **Đầu vào Demand Detection (Hải):** Giữ `ProcessedPage` hiện có tại `app/contracts.py` làm đầu vào Demand Detection. Nhận toàn bộ `clean_text` làm văn bản chuẩn để đối chiếu evidence; tận dụng `paragraphs` hiện có để giữ ngữ cảnh. Classifier tự chia đoạn khi cần giới hạn nội dung gửi AI, đồng thời giữ liên kết về trang và vị trí trong `clean_text`; chưa yêu cầu Content Processing bổ sung trường `chunks` hoặc offsets.
+- **Đầu vào Demand Detection (Hải):** Giữ `ProcessedPage` tại `app/contracts.py`; nhận `clean_text`, `paragraphs` và `chunks` do Content Processing cung cấp. Dùng `clean_text` làm văn bản chuẩn để đối chiếu evidence và `ContentChunk.char_start`/`char_end` để truy về vị trí nguồn. Classifier không chia lại các chunk đã nhận hoặc làm thay đổi văn bản nguồn.
 - **Metadata hỗ trợ (Hải):** Giữ các trường hiện có `section_heading`, `page_type`, `low_context`, `discovered_attachments` bên cạnh các trường trong bảng trên. `page_type` suy từ URL chỉ là gợi ý ngữ cảnh, không phải điều kiện loại trừ; `low_context` yêu cầu kiểm tra thêm thay vì tự động kết luận không có nhu cầu. `section_heading` hiện chỉ là một tiêu đề của trang, chưa phải cấu trúc phân cấp cho từng đoạn.
-- `[!]` **Phước & Hải:** Xác nhận cách chia đoạn và giới hạn nội dung gửi classifier khi triển khai; phải ghi nhận phần nội dung chưa phân tích nếu vượt giới hạn, không xem đó là kết quả âm tính của toàn trang.
-  - **Cập nhật Phước:** Đã triển khai `ContentChunk` (`chunk_index`, `text`, `char_start`, `char_end`, `section_heading`, `processing_status`), giới hạn cấu hình được (`max_chunk_chars=4000`, `max_chunks_per_page=10`), cờ `truncated` + `unprocessed_char_count`, `processing_status="partial_truncated"`, và `AttachmentMeta` (URL + `filename`, `file_ext`, `anchor_text`) trong `app/contracts.py` & `app/extraction/content_processor.py`. Chờ Hải xác nhận ngưỡng giới hạn mặc định.
+- `[x]` **Phước & Hải – giới hạn đầu vào chạy thử:** Hải xác nhận dùng cấu hình hiện có `max_chunk_chars=4000`, `max_chunks_per_page=10` làm baseline thử nghiệm; ghi nhận `truncated` và `unprocessed_char_count`, không coi phần chưa đọc là kết quả âm tính. Đây là giới hạn ký tự, chưa phải giới hạn token hoặc ngân sách API.
+  - **Cập nhật Phước:** Đã triển khai `ContentChunk` (`chunk_index`, `text`, `char_start`, `char_end`, `section_heading`, `processing_status`), giới hạn cấu hình được, cờ `truncated` + `unprocessed_char_count`, `processing_status="partial_truncated"`, và `AttachmentMeta` (URL + `filename`, `file_ext`, `anchor_text`) trong `app/contracts.py` & `app/extraction/content_processor.py`.
+  - **Quy tắc xử lý của Hải:** Kiểm tra `clean_text[char_start:char_end] == chunk.text` với offsets tính theo ký tự Python, đầu bao gồm/cuối không bao gồm. Phân tích từng chunk với title/heading làm ngữ cảnh; không dùng title/heading làm quote nếu không tồn tại trong `clean_text`. Nếu câu hoặc hoạt động bị chia qua ranh giới chunk và thiếu ngữ cảnh, giữ kết quả cần review; không ghép thành quote giả. Gộp ứng viên trùng trong cùng trang theo evidence/vị trí và hoạt động, giữ một tín hiệu nhiều topic cho cùng hoạt động.
+  - `[!]` **Hải & Phước:** Giới hạn token thực tế, số lần gọi và usage cần cấu hình theo model được duyệt; khi vượt giới hạn phải ghi nhận chunk chưa xử lý. Chưa tự cắt tiếp nội dung rồi báo toàn trang đã phân loại thành công.
 - `[x]` **Xác nhận với Dũng:** Các trường metadata (`canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`) đã khớp với thiết kế bảng `website_pages` trong Supabase chưa?
   - **Phản hồi Dũng (Đã khớp):** Đồng ý bổ sung đầy đủ các cột `canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`, `page_type`, `language`, `low_context` vào bảng `website_pages` trong `sql/001_initial_schema.sql`. Khóa unique là `(company_id, canonical_url)`.
   - **Phản hồi Phước (Đã đối chiếu):** Khớp với `app/contracts.py`; đề xuất Dũng bổ sung thêm `processing_status` và `detection_version` vào `website_pages` để hỗ trợ reprocessing khi `content_hash` hoặc `detection_version` thay đổi.
@@ -454,21 +456,80 @@ Các nhóm dữ liệu đề xuất để bàn giao giữa Classification, Scori
 | Nhóm dữ liệu | Nội dung bàn giao |
 |---|---|
 | Liên kết nguồn | `company_id`, `page_id`, `source_url` ánh xạ từ `canonical_url`, `page_title`, `content_hash` |
-| Nhãn nghiệp vụ | `intent`, `status`, `business_role`, `qualification` theo T03; `topics` là danh sách mã TOP01–TOP07 theo T04 |
+| Nhãn nghiệp vụ | `intent`, `demand_status` (ánh xạ `status` trong T03), `business_role`, `qualification`; `topics` là danh sách mã TOP01–TOP07 theo T04 |
 | Bằng chứng và thời gian | `evidence_text`, `published_at` (có thể `null`), `fetched_at`, `detected_at` |
 | Giải thích và chất lượng | Lý do phân loại/loại trừ, kết quả kiểm tra evidence, `confidence` nếu có; không tự đặt confidence cho kết quả không có căn cứ |
 | Theo dõi kỹ thuật | Trạng thái xử lý detection, lý do cần review/lỗi, nguồn phân loại Rules/AI và phiên bản cấu hình phân loại |
 
-`status` theo T03 mô tả giai đoạn nhu cầu (`confirmed`, `planned`, `ongoing`, `completed`, `uncertain`, `unknown`), không dùng để biểu diễn timeout, refusal hoặc lỗi schema. Trạng thái xử lý kỹ thuật và nhu cầu review là thông tin riêng.
+`demand_status` mô tả giai đoạn nhu cầu theo T03 (`confirmed`, `planned`, `ongoing`, `completed`, `uncertain`, `unknown`). `processing_status` mô tả tiến độ xử lý trang/chunk; `review_status` mô tả nhu cầu kiểm tra kết quả. Không dùng trạng thái nghiệp vụ để biểu diễn timeout, refusal hoặc lỗi schema.
 
 Scoring nhận các đặc trưng có bằng chứng và thông tin chất lượng; chính sách điểm, trọng số và ngưỡng thuộc T05 do Tuyển chốt. `confidence` không phải xác suất mua hàng và không thay thế tổng điểm. Kết quả bị loại trừ vẫn giữ lý do để đánh giá chất lượng nhưng không trở thành cơ hội đủ điều kiện.
 
-- `[!]` **Hải, Phước & Dũng:** Chốt JSON schema, tên trường và enum trạng thái kỹ thuật khi tích hợp; tách danh sách tín hiệu khỏi kết quả xử lý trang để biểu diễn được 0 tín hiệu, chưa đủ dữ liệu và lỗi. Chốt nơi lưu kết quả loại trừ/review cùng liên kết lần chạy, không tự bổ sung bảng/cột tại bước review T02.
-- `[!]` **Hải & Tuyển:** Chốt thang confidence, ngưỡng review và điều kiện chuyển kết quả Rules sang scoring sau đánh giá baseline; chưa mặc định model/provider hoặc bật AI trả phí.
+### Detection output JSON và quy tắc tích hợp (Hải)
+
+**Contract do Hải đề xuất cho H03/H07:** Detector trả một JSON object theo trang để gắn vào `ProcessedPage.detection_output`. Thông tin nguồn lấy từ pipeline, không để AI tự sinh ID, URL, hash hoặc phiên bản. JSON dưới đây là ví dụ synthetic minh họa contract, không phải mẫu website thực tế hoặc kết quả đánh giá.
+
+Với `clean_text = "Company seeks an external AI training provider for employees."`, kết quả minh họa:
+
+```json
+{
+  "schema_version": "detection-output-v1",
+  "detection_version": "taxonomy-v1.topic-v1.rules-v1.prompt-none.model-none.chunk-v1.confidence-v0",
+  "company_id": "example-company",
+  "page_id": "example-page",
+  "source_url": "https://example.com/training",
+  "content_hash": "7e435c9b428d4325983f563b075f257ecb89c3160aaaeac1b999d9e1f8e21cfb",
+  "processing_status": "classified",
+  "truncated": false,
+  "unprocessed_char_count": 0,
+  "chunk_results": [
+    {"chunk_index": 0, "processing_status": "classified", "error_code": null}
+  ],
+  "signals": [
+    {
+      "intent": "looking_for_provider",
+      "demand_status": "confirmed",
+      "business_role": "buyer",
+      "qualification": "direct_demand",
+      "topics": ["TOP04"],
+      "evidence_text": "Company seeks an external AI training provider for employees.",
+      "evidence_start": 0,
+      "evidence_end": 61,
+      "chunk_indexes": [0],
+      "evidence_validated": true,
+      "classification_source": "rules",
+      "confidence": null,
+      "confidence_method": "not_calibrated",
+      "review_status": "needs_review",
+      "review_reasons": ["confidence_not_calibrated"],
+      "reason": "Explicit request for an external provider to train employees."
+    }
+  ],
+  "errors": []
+}
+```
+
+- **Cấu trúc bắt buộc:** Các trường cấp trang như ví dụ; `chunk_results`, `signals`, `errors` luôn là mảng. Mỗi signal có các trường như ví dụ; `confidence` cho phép `null`. Từ chối sai kiểu dữ liệu, enum lạ hoặc trường ngoài schema; không tự ép output hỏng thành kết quả hợp lệ. Schema version thay đổi khi contract thay đổi.
+- **Enum nghiệp vụ:** `intent` thuộc `looking_for_provider`, `internal_training`, `hiring_trainer_expert`, `workshop_event`, `technology_adoption`, `not_training_demand`. `business_role` thuộc `buyer`, `provider`, `partner`, `employer`, `unknown`; `qualification` thuộc `direct_demand`, `potential_demand`, `contextual_signal`, `excluded`. `demand_status` theo T03; `topics` là mảng mã TOP01–TOP07 không trùng, có thể rỗng khi không đủ căn cứ. Không dùng TOP07 thay cho thông tin bị thiếu.
+- **Trạng thái kỹ thuật:** Dùng các giá trị hiện có trong `ProcessingStatus`: `pending`, `processed`, `partial_truncated`, `classified`, `skipped_unchanged`, `failed`. Chunk chỉ `classified` khi output của chunk đã qua kiểm tra cấu trúc và evidence; lỗi chunk là `failed`, chunk chưa gọi là `pending`. Không đánh dấu đồng loạt mọi chunk thành công chỉ vì callback trả một `dict`.
+- **Tổng hợp theo trang:** Có chunk lỗi thì trang `failed`, giữ kết quả hợp lệ và trạng thái từng chunk để chạy lại phần lỗi; nếu không có lỗi nhưng bị cắt/chưa xử lý hết thì `partial_truncated`; chỉ `classified` khi toàn bộ nội dung trong phạm vi đã xử lý hợp lệ. `skipped_unchanged` chỉ dùng khi tái sử dụng được kết quả thành công đã lưu.
+- **Phân biệt kết quả:** `signals=[]`, `errors=[]`, trang `classified` nghĩa là đã phân tích đủ và không có tín hiệu. Cũng mảng rỗng nhưng `failed`/`partial_truncated` không chứng minh trang không có nhu cầu. Ứng viên có `qualification=excluded` giữ lý do để đánh giá, không trở thành cơ hội đủ điều kiện. `errors` chứa `chunk_index` (hoặc `null` nếu lỗi trang), `error_code`, `retryable`; không chứa secrets hoặc toàn bộ request API.
+- **Review:** `review_status` thuộc `ready`, `needs_review`, `excluded`; nội dung loại trừ dùng `excluded`, nội dung chưa rõ hoặc chưa có confidence được kiểm chứng dùng `needs_review`. `classification_source` thuộc `rules`, `ai`, `hybrid`. Trạng thái review không thay thế nhãn T03 và không tự sửa `demand_status`.
+- **Bàn giao:** Pipeline bổ sung `page_title`, `published_at`, `fetched_at`, `detected_at`, liên kết lần chạy từ nguồn tin cậy khi lưu; không yêu cầu AI điền ngày còn thiếu. Chưa đưa SQL migration hoặc chọn AI provider vào contract này.
+- `[!]` **Phước & Dũng:** Tích hợp contract và kiểm tra JSON vào callback; ánh xạ `evidence_text` sang cột `evidence_quote` hiện có, lưu chunk results/review/errors và phiên bản theo thiết kế Supabase thống nhất. SQL hiện chưa có `demand_status`, `business_role`, `qualification`, trạng thái Detection và phiên bản tương ứng; chưa đánh dấu persistence đã khớp toàn bộ.
+
+### Confidence và review threshold đề xuất (Hải)
+
+- **Thang điểm:** `confidence` là số trong `[0, 1]` hoặc `null`, đánh giá độ chắc chắn của phân loại, không phải điểm ưu tiên hay xác suất mua hàng. Chưa có dữ liệu hiệu chuẩn thì để `null`; điểm tự khai của AI không được mặc định là confidence đã kiểm chứng.
+- **Cách xây dựng:** Trước hết ghi mức rõ ràng của intent/role/topic, kết quả evidence validation và các lỗi/mâu thuẫn làm đặc trưng đánh giá. Trên tập mẫu có nhãn do người review xác nhận, ước lượng độ chính xác theo nhóm rule hoặc khoảng điểm model; dùng một tập độc lập để kiểm tra confidence có phản ánh tỷ lệ đúng hay không. Ghi `confidence_method` và phiên bản vào cấu hình Detection.
+- **Điều kiện bắt buộc:** Evidence sai/thiếu, vai trò chưa rõ, output không hợp lệ, nội dung thiếu ngữ cảnh hoặc trang xử lý chưa đủ không được vượt cổng chất lượng nhờ confidence cao. Kết quả Rules và AI đều chịu cùng kiểm tra.
+- **Ngưỡng thử nghiệm:** Đề xuất so sánh các ngưỡng `0.70`, `0.80`, `0.90` trên tập đánh giá; đo precision, recall, tỷ lệ cần review và lỗi bỏ sót ở từng mức, tách Rules/AI và từng intent. Chưa bật tự động chuyển `ready` theo một con số khi chưa có dữ liệu.
+- `[!]` **Tuyển & Hải:** Tuyển chốt confidence threshold, mức precision/recall chấp nhận được và điều kiện chuyển kết quả Rules sang scoring sau khi xem báo cáo thực nghiệm. Đề xuất ngưỡng trong T02 chưa phải quyết định production.
 
 ### Trích xuất và xác thực Evidence (Hải)
 
-- **Trích đoạn nguyên văn:** `evidence_text` phải là trích đoạn liên tục tồn tại nguyên văn trong `clean_text` đã chuẩn hóa của đúng `page_id` và `content_hash`. Tóm tắt hoặc dấu `...` do classifier thêm vào không được dùng làm quote nguyên văn.
+- **Trích đoạn nguyên văn:** `evidence_text` phải là trích đoạn liên tục tồn tại nguyên văn trong `clean_text` đã chuẩn hóa của đúng `page_id` và `content_hash`. Áp dụng độ dài Tuyển đã xác nhận ở T03: 1–3 câu hoặc một đoạn văn đủ ngữ cảnh. Tóm tắt hoặc dấu `...` do classifier thêm vào không được dùng làm quote nguyên văn.
+- **Kiểm tra vị trí:** Bắt buộc `0 <= evidence_start < evidence_end <= len(clean_text)` và `clean_text[evidence_start:evidence_end] == evidence_text`; quote phải nằm trong vùng chunk được tham chiếu. Offsets cấp trang được tính từ offsets chunk và vị trí quote, không tìm lần xuất hiện đầu tiên tùy ý khi câu lặp lại. Sai vị trí/quote thì không phát hành signal hợp lệ; ghi lỗi và giữ nội dung để review/xử lý lại.
 - **Đối chiếu đoạn:** Khi chia đoạn gửi AI, giữ tham chiếu về vị trí trong `clean_text` để kiểm tra và tránh tạo hai tín hiệu từ các đoạn chồng lấn. Không ghép câu ở các vùng khác nhau thành một quote.
 - **Truy xuất nguồn gốc:** Giữ `source_url` và bản nội dung tương ứng với hash để có thể kiểm tra lại; không đối chiếu quote cũ với một bản trang đã bị ghi đè.
 - Quote thiếu, không khớp hoặc không đủ ngữ cảnh không được dùng để xác nhận nhu cầu trực tiếp. Ghi lý do để review; không tự sửa lời AI thành bằng chứng không có trong nguồn.
@@ -479,10 +540,27 @@ Scoring nhận các đặc trưng có bằng chứng và thông tin chất lư�
 
 - **Tập dữ liệu đánh giá (H02):** Chuẩn bị tập mẫu website công khai có URL, nội dung nguồn, nhãn chuẩn và lý do; bao gồm positive, negative và ambiguous, tiếng Việt/Anh, buyer/provider, tuyển dụng, hoạt động đã hoàn thành, nhiều topic và nhiều hoạt động trên một trang.
 - **Đánh giá chất lượng (H06):** So sánh baseline Rules với phương án Hybrid trên cùng tập đánh giá độc lập với các ví dụ dùng để chỉnh prompt/rules. Báo cáo precision/recall, false positive/false negative theo nhãn, tỷ lệ evidence khớp và tỷ lệ output lỗi/không đủ căn cứ; ghi rõ cỡ mẫu và phiên bản cấu hình.
+- **Thiết kế tập đánh giá:** Mỗi mẫu lưu URL chính thức, snapshot `clean_text`/hash, ngày thu thập, nhãn kỳ vọng T03/T04, evidence offsets và lý do do người review xác nhận. Tách mẫu phát triển với mẫu đánh giá; các chunk cùng trang hoặc cùng sự kiện không nằm ở hai tập để tránh rò rỉ. Mẫu synthetic chỉ kiểm tra contract/case lỗi, báo cáo tách khỏi dữ liệu website thực tế.
+- `[!]` **Hải – dữ liệu thử nghiệm:** Chưa có tập website gán nhãn và báo cáo đo trong phần cập nhật này; H02/H06 tiếp tục theo phân công. Không tick hoàn thành evaluation hoặc dùng ví dụ JSON để tuyên bố đạt chất lượng.
 - Theo dõi riêng trang không đọc được, trang bị bỏ qua và nội dung thiếu ngữ cảnh. Không tính lỗi crawl, lỗi AI hoặc phần nội dung chưa đọc thành `not_training_demand`.
 - **Giới hạn nguồn dữ liệu:** Hải đồng ý đề xuất tại mục 3.3 về MVP xử lý HTML tĩnh; lưu URL PDF/DOCX để theo dõi nhưng chưa phân tích nội dung, ghi nhận `js_rendered_skipped` cho trang bắt buộc render JavaScript. Liên kết tài liệu tự nó chưa phải evidence về nội dung bên trong.
-- `[!]` **Tuyển & Phước:** Xác nhận phạm vi HTML/PDF/DOCX/JavaScript ở mức team; đo tỷ lệ bỏ qua và rà soát nguy cơ mất thông báo mời thầu/RFP trước khi quyết định mở rộng.
+- `[x]` **Phạm vi nguồn đã chốt (Tuyển):** HTML tĩnh; JavaScript rendering bỏ qua với `js_rendered_skipped`; PDF/DOCX lưu URL và metadata, không phân tích nội dung. Tiếp tục đo tỷ lệ bỏ qua, đặc biệt tài liệu mời thầu/RFP.
 - `[!]` **Hải & Tuyển:** Chốt tập đánh giá, cách gán nhãn và ngưỡng nghiệm thu sau thử nghiệm; chưa cam kết chỉ số chất lượng khi chưa có kết quả đo.
+
+### Các ca cần kiểm chứng khi tích hợp Detection (Hải – phối hợp Phước, Dũng)
+
+| Tình huống | Kết quả cần đạt |
+|---|---|
+| Tìm đối tác AI cho nhân viên, quote đúng | `looking_for_provider`, `buyer`, `direct_demand`, TOP04; chỉ được `ready` sau khi qua cổng review đã duyệt |
+| Một chương trình SQL và Power BI | Một tín hiệu có TOP02 và TOP03, không tạo hai lead |
+| Quote bịa, lệch offsets hoặc nhãn ngoài enum | Output không hợp lệ; ghi lỗi chunk, không tạo tín hiệu đã xác nhận |
+| Một chunk lỗi, các chunk khác thành công | Lưu kết quả từng chunk, trang `failed`; chạy lại phần lỗi, không bỏ qua do hash/version giữ nguyên |
+| Nội dung vượt 10 chunks hoặc có chunk chưa gọi | `partial_truncated`, giữ số ký tự chưa đọc; không kết luận toàn trang âm tính |
+| Đã xử lý đủ nhưng không có tín hiệu | `classified`, `signals=[]`, `errors=[]`; khác lỗi và trang bị cắt |
+| Hash giữ nguyên nhưng taxonomy/rules/chunk policy đổi | Phiên bản Detection đổi, xử lý lại với nội dung nguồn tương ứng |
+| Callback trả `{}` hoặc JSON lỗi nhưng không ném exception | Validator từ chối; không đánh dấu toàn bộ chunk `classified` |
+
+Các ca trên là tiêu chí kiểm thử đề xuất, chưa phải báo cáo test đã chạy hoặc nghiệm thu production.
 
 ## 3.6. Scoring & Deduplication – Đánh giá và loại bỏ trùng lặp
 
@@ -724,8 +802,9 @@ Không được retry vô hạn vì có thể làm tăng chi phí và gây quá 
 - **Lỗi tạm thời:** Với timeout, lỗi kết nối hoặc giới hạn dịch vụ tạm thời: retry có giới hạn theo cấu hình và ngân sách đã duyệt. Khi hết retry, ghi lỗi kỹ thuật, giữ trang có thể chạy lại và tiếp tục các trang/domain khác.
 - **Output không hợp lệ:** Với refusal, JSON không hợp lệ, nhãn ngoài schema hoặc evidence sai: không nhận output là phân loại thành công; ghi rõ lý do và chuyển review/xử lý lại theo chính sách được duyệt, không retry vô hạn.
 - Không biến lỗi thành `not_training_demand`, không tự gán confidence, không tự sinh tín hiệu nhu cầu. Nếu giữ kết quả Rules thì phải xác thực evidence và ghi rõ nguồn; việc đưa sang scoring phụ thuộc điều kiện tại mục 3.5.
-- `[!]` **Phước & Dũng:** Code hiện tại tại `app/pipeline/orchestrator.py` lưu trang/hash trước khi gọi `on_processed_page`, rồi bỏ qua trang có hash không đổi. Nếu detection lỗi sau khi lưu trang, chạy lại có thể bỏ sót detection. Cần checkpoint theo bước và chỉ ghi nhận detection thành công sau khi kết quả tương ứng được lưu thành công; lỗi detection không được làm mất quyền chạy lại của trang.
-- `[!]` **Hải, Phước & Dũng:** Thống nhất phiên bản cấu hình phân loại gồm taxonomy, topic rules, prompt/schema và model khi có dùng AI; thay đổi ảnh hưởng kết quả phải cho phép phân loại lại dù nội dung không đổi. Chính sách tính lại điểm được review tiếp ở T05.
+- `[!]` **Phước & Dũng – Detection lỗi vẫn cần chạy lại:** Bản `70b3ab7` đã gọi detector trước khi lưu trang và có checkpoint phiên bản, nhưng điều kiện bỏ qua chỉ xét hash/version, chưa xét `processing_status`. Detector lỗi bị lưu `failed` trong khi company vẫn được đánh dấu `completed`; cả resume cùng run và chạy run mới đều có thể bỏ qua phần lỗi. Chỉ bỏ qua khi đã có kết quả thành công được lưu, đủ phạm vi và đúng phiên bản; lỗi/partial không được coi là hoàn tất. SQL `scan_run_companies` còn thiếu `pending`, `running` và đang mặc định `completed`, cần Dũng cập nhật.
+- **Phiên bản Detection (Hải):** `detection_version` định danh cấu hình gồm taxonomy, topic mapping, rules, prompt/schema, model khi có AI, chính sách chunk và confidence. Thay đổi thành phần ảnh hưởng kết quả phải đổi phiên bản dù `content_hash` giữ nguyên. `schema_version` chỉ mô tả cấu trúc JSON, không thay thế `detection_version`. Khi schema chỉ đổi cách biểu diễn, có thể migrate thay vì gọi AI lại nếu được các owner xác nhận.
+- `[!]` **Phước & Dũng – lưu checkpoint:** Lưu theo `(company_id, canonical_url, content_hash, detection_version)` và kết quả từng chunk; chỉ ghi nhận detection hoàn tất sau khi kết quả/chứng cứ được lưu thành công. Resume không bỏ qua company có chunk lỗi/chưa xử lý hoặc phiên bản Detection khác. Khi chạy lại không nhân bản tín hiệu đã lưu; Dũng chốt cách lưu lịch sử, chunk status và upsert trong Supabase. Chỉ có `InMemoryCheckpointStore` hiện chưa chứng minh resume qua các lần GitHub Actions.
 
 # 6. Cơ chế chạy hệ thống
 
@@ -833,7 +912,7 @@ Không nên cập nhật một tín hiệu cũ thành tín hiệu mới nếu ha
 | Thành phần | Công nghệ / phương án | Ghi chú |
 |---|---|---|
 | Ngôn ngữ phát triển | Python | Tận dụng codebase hiện có |
-| Company Discovery | Search Provider | Serper hoặc provider khác sau khi đánh giá |
+| Company Discovery | Serper API | Đã chốt cho MVP; dùng adapter để có thể thay provider |
 | Website Crawling | Python crawler | Tận dụng và điều chỉnh module hiện có |
 | Content Processing | Python | Làm sạch và chuẩn hóa nội dung |
 | Rule-based Detection | Python Rules Engine | Xây dựng baseline |
@@ -949,7 +1028,7 @@ Quy ước trạng thái:
 **Các điểm `[!]` Phước đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
 1. `[x]` **(Mục 3.3)** Xử lý website SPA/JavaScript-rendered trong MVP (đề xuất dùng HTTP tĩnh + gắn cờ `js_rendered_skipped`).
 2. `[x]` **(Mục 3.3)** Xử lý file PDF/DOCX đính kèm như thông báo mời thầu/RFP (đề xuất MVP chưa parse PDF, chỉ lưu URL).
-3. `[!]` **(Mục 3.4)** Phước đã triển khai `ContentChunk` + giới hạn `4000` ký tự/chunk × `10` chunks + cờ `truncated`/`unprocessed_char_count` + `AttachmentMeta`; chờ Hải xác nhận ngưỡng giới hạn. (Phần metadata `website_pages` với Dũng đã khớp.)
+3. `[x]` **(Mục 3.4)** Phước đã triển khai `ContentChunk`, offsets, cờ phần chưa xử lý và `AttachmentMeta`; Hải xác nhận baseline `4000` ký tự/chunk × `10` chunks/trang để chạy thử. Giới hạn token theo model và trạng thái Detection trong Supabase còn theo dõi ở các mục `[!]` riêng.
 4. `[x]` **(Mục 5.2)** Đã review và chốt cấu trúc `scan_run_companies` + `website_pages` với Dũng; đã nâng cấp `CheckpointStore` hỗ trợ `pending`/`running`, resume và reprocessing theo `content_hash` + `detection_version`.
 
 ## 13.4. Hải – AI Detection & Data Quality
@@ -967,11 +1046,12 @@ Quy ước trạng thái:
 
 **Các điểm `[!]` Hải ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
 
-1. `[!]` **(Mục 3.4 – Phước & Hải)** Chia đoạn, giới hạn nội dung và ghi nhận phần chưa phân tích.
-2. `[!]` **(Mục 3.5 – Hải, Phước & Dũng)** JSON schema, trạng thái xử lý và nơi lưu kết quả review/loại trừ.
-3. `[!]` **(Mục 3.5 – Hải & Tuyển)** Confidence/ngưỡng review, điều kiện dùng kết quả Rules và ngưỡng nghiệm thu chất lượng.
-4. `[x]` **(Mục 3.3, 3.5 – Tuyển & Phước)** Phạm vi HTML tĩnh, PDF/DOCX và JavaScript; Hải đã đồng ý hướng đề xuất, còn chờ quyết định của team.
-5. `[!]` **(Mục 5.2 – Hải, Phước & Dũng)** Checkpoint detection, lưu kết quả thành công và chạy lại theo phiên bản cấu hình.
+1. `[x]` **(Mục 3.4 – Hải)** Xác nhận baseline `4000` ký tự × `10` chunks, offsets và quy tắc không suy diễn phần chưa xử lý; `[!]` giới hạn token/API cần model đã duyệt.
+2. `[x]` **(Mục 3.5 – Hải)** Bổ sung contract JSON, enum T03, `processing_status` tách `demand_status`, quy tắc chunk/evidence và ca nghiệm thu tích hợp.
+3. `[!]` **(Mục 3.5 – Phước & Dũng)** Tích hợp validator/output, lưu review/errors/chunk status/version; SQL chưa có đủ trường Detection theo yêu cầu.
+4. `[x]` **(Mục 3.5 – Hải)** Đề xuất thang confidence, phương pháp hiệu chuẩn và ngưỡng chạy thử. `[!]` Còn thu thập/gán nhãn tập mẫu, chạy đánh giá thực tế; Tuyển chốt threshold và tiêu chí nghiệm thu sau báo cáo.
+5. `[x]` **(Mục 3.3, 3.5 – Tuyển)** Đã chốt HTML tĩnh, bỏ qua JavaScript rendering, PDF/DOCX chỉ lưu URL và metadata.
+6. `[!]` **(Mục 5.2 – Phước & Dũng, Hải phối hợp)** Sửa bỏ qua detection lỗi/partial, xác nhận checkpoint bền vững và upsert khi nội dung/phiên bản thay đổi.
 
 ## 13.5. Tuyển – Product/Business Owner (PIC)
 
