@@ -82,6 +82,10 @@ Quy định bổ sung:
 
 Các trường hợp chưa rõ phải tuân theo định nghĩa và quy tắc phân loại tại T03.
 
+**Rà soát của Hải:** `intent_score` dùng nhãn đã được kiểm chứng theo T03; không tăng điểm chỉ vì classifier tự báo confidence cao. Thuê chuyên gia bên ngoài để đào tạo nhân viên cần được xét theo `looking_for_provider`/Rule 01, không chấm như tuyển trainer nội bộ chỉ vì có chữ “trainer”. Các trường hợp role/qualification chưa đủ rõ giữ review theo T02/T03.
+
+- `[!]` **Tuyển – điểm trong khoảng và điều kiện áp dụng:** Cần quy tắc chọn điểm cụ thể cho `workshop_event` (15–25) và `technology_adoption` (5–10), kèm role/audience/qualification tương ứng. T03 còn điểm mở về qualification của tuyển trainer/workshop; chưa đủ cơ sở để tự chọn đầu trên của khoảng hoặc chấm theo tên intent đơn thuần.
+
 ### 4.2. Mức độ phù hợp của chủ đề – 20 điểm
 
 Đánh giá mức độ liên quan giữa tín hiệu phát hiện được và các chủ đề đào tạo thuộc phạm vi MCNA.
@@ -103,6 +107,10 @@ Quy định:
 - Tần suất xuất hiện của từ khóa không được sử dụng làm căn cứ duy nhất để đánh giá mức độ phù hợp.
 
 **Phụ thuộc T04:** Chỉ hoàn thiện chính thức tiêu chí này sau khi danh sách chủ đề và quy tắc loại trừ được thống nhất.
+
+**Rà soát của Hải:** Một tín hiệu SQL/Python/Power BI chỉ có một `topic_fit_score` tối đa 20, không cộng 20 cho mỗi mã TOP02/TOP03. `topics=[]` do thiếu ngữ cảnh không đồng nghĩa topic ngoài phạm vi; TOP07 không tự động bị loại trừ. Không dùng keyword count, industry hoặc vị trí topic trong mảng làm điểm phù hợp.
+
+- `[!]` **Tuyển & Hải – mapping điểm Topic Fit:** Chốt điều kiện phân biệt mức 20/15/5–10 và cách xử lý TOP07; các ranh giới TOP01/TOP04, TOP02/TOP06 trong T04 chưa chốt phải giữ review. Không tự gán điểm cho một topic đang tranh luận để làm nhãn chuẩn đánh giá.
 
 ### 4.3. Chất lượng bằng chứng – 20 điểm
 
@@ -126,6 +134,8 @@ Các yếu tố đánh giá:
 
 **Quy tắc bắt buộc:** Không có bằng chứng sử dụng được thì không được xác nhận là cơ hội có nhu cầu trực tiếp, bất kể tổng điểm các tiêu chí khác.
 
+**Rà soát của Hải:** Kiểm chứng quote/offset/hash là điều kiện về tính đúng của nguồn; mức 20/15/10/5 còn phụ thuộc evidence có hỗ trợ kết luận hay không. Quote tồn tại nhưng nói về khách hàng khác, phủ định nhu cầu hoặc chỉ là quảng cáo không được xem là bằng chứng trực tiếp của buyer demand. Quote sai hoặc không tồn tại là lỗi validation theo T02, không chỉ trừ xuống 0 rồi cho vượt điều kiện hợp lệ bằng các điểm khác.
+
 ### 4.4. Tính mới của tín hiệu – 15 điểm
 
 Đánh giá mức độ gần đây của tín hiệu được phát hiện.
@@ -146,6 +156,10 @@ Quy định:
 - Nếu không xác định được ngày đăng, sử dụng mức điểm dành cho dữ liệu không rõ thời gian.
 - Việc cập nhật một trang web không đồng nghĩa với việc nhu cầu đào tạo ban đầu vừa phát sinh.
 - Tính mới được đánh giá trên từng tín hiệu.
+
+**Rà soát của Hải:** Giữ phương án Tuyển đã chốt: tính freshness một lần tại `scored_at`; chạy lại cùng kết quả đã lưu không tự làm mới ngày hoặc điểm. `published_at=null` áp dụng 5 điểm theo baseline, đồng thời giữ rõ trạng thái thiếu ngày; không hiểu 5 điểm là bằng chứng tín hiệu mới. `completed` hoặc `ongoing` mô tả hoạt động theo T03, không được đổi thành nhu cầu mua mới vì freshness cao.
+
+- `[!]` **Tuyển & Phước – quy ước ngày:** Chốt cách tính tuổi theo ngày/múi giờ, ranh giới 30/31, 60/61, 90/91, 180/181 và xử lý ngày đăng tương lai/sai định dạng. Đề xuất ghi lỗi ngày và review, không cho điểm “mới nhất” bằng cách ép tuổi âm về 0; chưa tự coi ngày lỗi là ngày không công bố để cộng 5 điểm.
 
 ### 4.5. Mức độ phù hợp của doanh nghiệp – 10 điểm
 
@@ -201,6 +215,16 @@ Trước khi xem xét một tín hiệu là cơ hội đủ điều kiện, hệ
 Các tín hiệu bị loại trừ vẫn cần lưu lại lý do để phục vụ kiểm tra và đánh giá chất lượng hệ thống.
 
 **Không cho phép vượt qua điều kiện loại trừ chỉ vì tổng điểm cao.**
+
+### 6.1. Kiểm tra trước khi chấm điểm và phát hành kết quả (Hải)
+
+- **Đầu vào Detection:** Kiểm tra JSON, nhãn T03, topics T04, evidence và nguồn tương ứng theo T02. Nhận riêng `demand_status`, `business_role`, `qualification`, `processing_status`, `review_status`; không dùng một trường status chung cho cả nghiệp vụ và kỹ thuật.
+- **Loại trừ có căn cứ:** `not_training_demand`, `qualification=excluded`, provider promotion hoặc các điều kiện loại trừ đã chốt được giữ reason phục vụ QA; không phát hành như cơ hội đủ điều kiện. Bản trùng liên kết về tín hiệu đã có, không tự tạo thêm cơ hội bằng cách tính điểm lại.
+- **Thiếu dữ liệu/lỗi:** Detection lỗi, chunk chưa xử lý, `partial_truncated`, quote sai, nguồn chưa xác minh hoặc role/qualification chưa rõ cần được phân biệt với loại trừ có căn cứ. Giữ review/errors theo T02; không tự coi là negative và không điền điểm còn thiếu bằng 0 để làm tổng điểm hoàn chỉnh.
+- **Phát hành:** Tín hiệu đang `needs_review` chưa được trình bày như cơ hội đã xác nhận. Nếu cần tính điểm thử để QA thì ghi rõ tính chất thử nghiệm và các đầu vào còn thiếu; điều kiện chuyển sang `ready` và ngưỡng confidence vẫn chờ Tuyển duyệt sau đánh giá.
+- **Độc lập các chiều:** `score_band` không sửa intent, demand_status, role hoặc qualification; confidence không cộng trực tiếp vào tổng điểm. Tín hiệu bối cảnh có điểm cao vẫn là `contextual_signal`.
+- `[!]` **Tuyển – điều kiện geography chưa xác minh:** Mục 4.5 cho 5 hoặc 0–5 điểm khi chưa rõ doanh nghiệp, trong khi mục 6 yêu cầu đáp ứng địa lý. Đề xuất giữ điểm thử/review, chưa phát hành cơ hội đủ điều kiện khi chưa xác minh; cần chốt điểm cụ thể và cổng hợp lệ, không tự coi domain `.vn` là bằng chứng trụ sở.
+- `[!]` **Tuyển – điểm cao với hoạt động cũ/bối cảnh:** Tín hiệu tìm provider quá 180 ngày vẫn có thể đạt `35+20+20+0+10=85`. Cần xác nhận cách hiển thị/đủ điều kiện cho hoạt động lịch sử, `completed` và `contextual_signal`; không tự thêm thời hạn hiệu lực, cap điểm hoặc đổi các trọng số hiện có.
 
 ## 7. Chấm điểm nhiều tín hiệu trên cùng một doanh nghiệp
 
@@ -263,11 +287,39 @@ Ví dụ giải thích:
 - **Lưu bằng chứng và truy xuất đường dẫn nguồn:** Mọi tín hiệu sau chấm điểm đều giữ liên kết `company_id`, `page_id`, `canonical_url` (`source_url`), `evidence_text`, `content_hash` và `fetched_at` để kiểm tra ngược về trang nguồn.
 - **Vị trí của bước chấm điểm trong pipeline:** Nằm ngay **sau `Demand Detection & Classification` (Hải) và trước `Data Storage` (Dũng)**, khớp Bước 6 tại T02 (`Classification → Scoring & Deduplication → Supabase`). Tín hiệu không đủ điều kiện vẫn lưu `exclusion_reason` để đánh giá chất lượng.
 - **Tính lại điểm và tránh xử lý lặp:**
-  - Khi crawl lại cùng `(company_id, canonical_url)`: nếu `content_hash` không đổi và `scoring_version` không đổi → bỏ qua không chạy lại Classifier và Scoring.
+  - Khi crawl lại cùng `(company_id, canonical_url)`: chỉ bỏ qua Classifier nếu đã có kết quả Detection thành công, đủ phạm vi và đúng `content_hash` + `detection_version` theo T02. Chỉ tái sử dụng điểm nếu các đầu vào chấm điểm liên quan và `scoring_version` cũng không đổi; không dùng riêng phiên bản scoring để quyết định bỏ qua Detection.
   - Khi nâng cấp `scoring_version` (điều chỉnh trọng số/ngưỡng T05): có thể chạy re-score trực tiếp từ dữ liệu tín hiệu đã phân loại trong Supabase mà không cần crawl lại website.
 
 **Điểm `[!]` cần team xác nhận trong T05:**
 - `[x]` **(Tuyển, Hải & Dũng):** Thống nhất `freshness_score` chỉ tính một lần tại `scored_at` hay có job định kỳ tính lại `freshness_score` / `total_score` theo tuổi của `published_at` mà không cần crawl lại website. -> Chốt phương án đầu tiên, tính một lần tại `scored_at`.
+
+### 8.2. Đầu vào và khả năng giải thích điểm số (Hải)
+
+| Tiêu chí | Đầu vào cần bàn giao | Kiểm tra chất lượng |
+|---|---|---|
+| Intent Clarity | `intent`, `demand_status`, `business_role`, `qualification`, reason và evidence | Nhãn hợp lệ và nhất quán; không suy ra direct demand từ confidence hoặc điểm tổng |
+| Topic Fit | `topics`, evidence và reason gán topic theo T04 | Gán theo hoạt động, không cộng trùng vì multi-topic; giữ các ca chưa chốt để review |
+| Evidence Quality | `page_id`, `source_url`, `content_hash`, quote/offsets, kết quả validator | Đúng bản nội dung và hỗ trợ kết luận; không lấy quote match thay toàn bộ đánh giá chất lượng |
+| Freshness | `published_at`, `scored_at`, trạng thái ngày thiếu/lỗi | Tách ngày nguồn với ngày crawl/detection; không giả ngày hoặc âm thầm làm mới điểm |
+| Company Fit | Company ID, nguồn xác minh doanh nghiệp và phạm vi địa lý từ Dũng | `verification_status` của website chưa tự chứng minh geography; không tự suy ra từ industry/domain |
+
+- **Bản giải thích:** Mỗi điểm thành phần cần kèm rule đã áp dụng và dữ liệu làm căn cứ; tổng chỉ là tổng năm thành phần trong giới hạn 35/20/20/15/10. Không chọn số trong khoảng chỉ để đạt mức Cao/Trung bình mong muốn.
+- **Phiên bản:** Giữ `detection_version`/hash của kết quả đầu vào và `scoring_version` của chính sách điểm. Thay đổi trọng số/ngưỡng điểm có thể re-score từ Detection hợp lệ; thay taxonomy/rules ảnh hưởng nhãn phải re-detect trước, không chỉ re-score kết quả cũ.
+- **Chạy lại:** Company metadata hoặc ngày nguồn được xác minh lại cũng có thể đổi đầu vào điểm dù nội dung trang giữ nguyên. Rerun kỹ thuật không tự thay `scored_at` để cộng điểm mới; re-score có chủ đích cần giữ bản điểm cũ, lý do, phiên bản và thời điểm mới.
+- `[!]` **Dũng & Phước – lưu trữ:** Thống nhất nơi lưu điểm thành phần, null khi chưa đủ điều kiện, explanation, các phiên bản và lịch sử re-score. SQL hiện có `score` và `score_explanation`, chưa chứng minh đã lưu đầy đủ contract T05; không tự thêm migration trong lượt review này.
+
+### 8.3. Ví dụ kiểm tra công thức theo baseline (Hải)
+
+Ví dụ synthetic dưới đây chỉ kiểm tra công thức/điều kiện; không phải kết quả doanh nghiệp thực tế, nhãn chuẩn H02 hay phê duyệt chính sách điểm.
+
+| Tình huống và giả định | Intent | Topic | Evidence | Freshness | Company | Tổng/kết quả |
+|---|---:|---:|---:|---:|---:|---|
+| Tìm provider có evidence trực tiếp, topic khớp, ngày đăng 31–60 ngày, geography đã xác minh | 35 | 20 | 20 | 12 | 10 | 97 – Cao theo ngưỡng dự thảo |
+| Cùng điều kiện nhưng nguồn không công bố ngày đăng | 35 | 20 | 20 | 5 | 10 | 90 – Cao; vẫn phải ghi thiếu ngày |
+| Đào tạo nội bộ, topic khớp, evidence tương đối rõ, không công bố ngày, geography đã xác minh | 25 | 20 | 15 | 5 | 10 | 75 – Trung bình; không đổi thành direct demand |
+| Tìm provider với evidence trực tiếp, topic khớp, quá 180 ngày, geography đã xác minh | 35 | 20 | 20 | 0 | 10 | 85 – Cao theo phép tính; điều kiện hoạt động cũ còn chờ Tuyển chốt |
+| Provider bán khóa AI, dù topic phù hợp và ngày mới | — | — | — | — | — | Loại trừ có lý do, không cộng điểm để vượt cổng |
+| Detector lỗi hoặc quote không khớp | — | — | — | — | — | Ghi lỗi/review, không tạo điểm hoàn chỉnh hoặc kết luận âm tính |
 
 ## 9. Kiểm thử và hiệu chỉnh khung chấm điểm
 
@@ -295,6 +347,15 @@ Các chỉ số đánh giá đề xuất:
 - Tỷ lệ tín hiệu không xác định được ngày đăng.
 
 Trong giai đoạn MVP, ưu tiên độ chính xác và khả năng giải thích hơn việc tăng số lượng tín hiệu được phát hiện.
+
+### 9.1. Tập kiểm thử và phương pháp hiệu chỉnh đề xuất (Hải)
+
+- **Tập dữ liệu:** Dùng mẫu H02 có URL chính thức, snapshot/hash, nhãn T03/T04, quote và metadata thời gian/geography; bổ sung trường hợp thiếu ngày, ngày sai/tương lai, provider, tuyển dụng, lịch sử, nhiều topic, tín hiệu trùng và lỗi Detection. Các ca còn `[!]` không ép thành nhãn chuẩn; báo cáo riêng và nhờ Tuyển review.
+- **Nhãn kỳ vọng:** Người review xác nhận từng đầu vào, điểm thành phần và mức ưu tiên, không chỉ nhìn tổng. Tách mẫu dùng để chỉnh policy với mẫu đánh giá; cùng company/sự kiện tránh nằm ở hai tập khi sẽ làm lộ nội dung tương tự.
+- **Kiểm tra số học:** Kiểm tra tổng và giới hạn từng thành phần, ranh giới band 39/40, 59/60, 79/80 và freshness 30/31, 60/61, 90/91, 180/181 sau khi quy ước ngày được chốt. Nhiều topic/keyword, rerun và bản trùng không tự tăng điểm.
+- **Đánh giá nghiệp vụ:** Đo độ chính xác của nhóm ưu tiên cao theo đánh giá Tuyển, phân phối band theo qualification/demand_status và số provider/recruitment bị lọt cổng. Tách “điểm tính đúng policy” khỏi “policy xếp ưu tiên đúng nhu cầu”; đo thêm tín hiệu có giá trị bị lọc mất, không chỉ xem nhóm điểm cao.
+- **Hiệu chỉnh:** So sánh cùng tập đánh giá với từng `scoring_version`; đề xuất thay đổi có ví dụ trước/sau, ảnh hưởng false positive/negative và số tín hiệu cần review. Trọng số, ngưỡng và chính sách loại trừ chỉ đổi sau khi Tuyển chốt.
+- `[!]` **Hải & Tuyển:** Chưa có tập chấm điểm thực tế và báo cáo hiệu chỉnh trong lượt review này; tiếp tục H02/H06 và business QA. Chưa xác nhận trọng số/ngưỡng dự thảo đạt chất lượng nghiệm thu.
 
 ## 10. Mối quan hệ với các tài liệu khác
 
@@ -349,13 +410,23 @@ Các nội dung dưới đây là đề xuất ban đầu, cần được nhóm 
 
 ### Hải – Phụ trách AI Detection và Chất lượng dữ liệu
 
-- [ ] Rà soát tính nhất quán giữa điểm nhu cầu và bộ phân loại tại T03.
-- [ ] Rà soát sự phụ thuộc của điểm chủ đề vào T04.
-- [ ] Rà soát tính khả thi của việc chấm điểm và kiểm chứng bằng chứng.
-- [ ] Rà soát cách xử lý ngày đăng không xác định và dữ liệu thiếu.
-- [ ] Rà soát công thức tính điểm và các điều kiện loại trừ.
-- [ ] Đề xuất tập dữ liệu kiểm thử thủ công và phương pháp hiệu chỉnh.
-- [ ] Bổ sung nhận xét trực tiếp vào tài liệu T05 gốc.
+- [x] Rà soát tính nhất quán giữa điểm nhu cầu và bộ phân loại tại T03.
+- [x] Rà soát sự phụ thuộc của điểm chủ đề vào T04.
+- [x] Rà soát tính khả thi của việc chấm điểm và kiểm chứng bằng chứng.
+- [x] Rà soát cách xử lý ngày đăng không xác định và dữ liệu thiếu.
+- [x] Rà soát công thức tính điểm và các điều kiện loại trừ.
+- [x] Đề xuất tập dữ liệu kiểm thử thủ công và phương pháp hiệu chỉnh.
+- [x] Bổ sung nhận xét trực tiếp vào tài liệu T05 gốc.
+
+**Phạm vi review:** Đã rà soát và bổ sung thiết kế đầu vào/chất lượng/scoring; chưa xác nhận trọng số, ngưỡng điểm hoặc báo cáo đánh giá thực tế đã được nghiệm thu.
+
+**Các điểm `[!]` Hải ghi nhận trong T05:**
+
+1. `[!]` **(Mục 4.1–4.2 – Tuyển)** Chọn điểm cụ thể trong các khoảng, mapping Topic Fit và các ca role/qualification/topic chưa chốt tại T03/T04.
+2. `[!]` **(Mục 4.4 – Tuyển & Phước)** Quy ước tính tuổi theo ngày/múi giờ và xử lý ngày sai/tương lai.
+3. `[!]` **(Mục 6.1 – Tuyển)** Điểm và điều kiện hợp lệ khi geography chưa xác minh; cách xử lý điểm cao của tín hiệu cũ/bối cảnh.
+4. `[!]` **(Mục 8.2 – Dũng & Phước)** Lưu điểm thành phần, null/review, explanation, phiên bản đầu vào và lịch sử re-score.
+5. `[!]` **(Mục 9.1 – Hải & Tuyển)** Hoàn thiện tập thực tế, đo chất lượng và phê duyệt trọng số/ngưỡng sau thử nghiệm.
 
 ### Tuyển – Phụ trách sản phẩm và nghiệp vụ
 
@@ -388,3 +459,4 @@ T05 được xem là hoàn thành khi:
 | Phiên bản | Ngày | Nội dung | Trạng thái |
 |---|---|---|---|
 | V1.0 | 15/12/2026 | Xây dựng khung chấm điểm ban đầu | Chờ nhóm rà soát |
+| V1.0 | 16/12/2026 | Hải review đầu vào Detection, điều kiện hợp lệ, dữ liệu thiếu, ví dụ và phương pháp đánh giá | Chờ PIC chốt các điểm mở |
