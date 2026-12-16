@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from app.contracts import ProcessingStatus
 
@@ -146,3 +146,41 @@ class DetectionOutput(StrictContract):
             ):
                 raise ValueError("Incomplete pages cannot issue ready signals")
         return self
+
+
+class ChunkReview(StrictContract):
+    """Semantic review is separate from technical errors or unprocessed content."""
+
+    chunk_index: Index
+    review_reasons: Annotated[list[NonEmpty], Field(min_length=1)]
+
+
+class DetectionOutputV2(DetectionOutput):
+    """V2 preserves review-only assessments and binds results to the exact chunk layout."""
+
+    schema_version: Literal["detection-output-v2"]
+    chunk_layout_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    chunk_reviews: list[ChunkReview]
+    processing_key: NonEmpty | None = None
+
+    @model_validator(mode="after")
+    def check_reviews(self) -> Self:
+        results = {chunk.chunk_index: chunk for chunk in self.chunk_results}
+        indexes = [review.chunk_index for review in self.chunk_reviews]
+        if len(set(indexes)) != len(indexes):
+            raise ValueError("Duplicate chunk reviews")
+        for review in self.chunk_reviews:
+            if review.chunk_index not in results or results[review.chunk_index].processing_status != "classified":
+                raise ValueError("Reviews must reference analyzed, successful chunks")
+        return self
+
+
+DetectionEnvelope = DetectionOutput | DetectionOutputV2
+_OUTPUT_ADAPTER = TypeAdapter(Annotated[DetectionEnvelope, Field(discriminator="schema_version")])
+
+
+def parse_detection_output(payload: dict | str) -> DetectionEnvelope:
+    """Read existing V1 payloads or V2; never accept an unstructured legacy dict."""
+    if isinstance(payload, str):
+        return _OUTPUT_ADAPTER.validate_json(payload)
+    return _OUTPUT_ADAPTER.validate_python(payload)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from typing import Any, Callable, Protocol
@@ -16,7 +17,10 @@ from app.contracts import (
     utc_now,
 )
 from app.crawling.crawler import WebsiteCrawler
+from app.crawling.url_priority import is_same_domain
 from app.extraction.content_processor import ContentProcessor
+from app.detection.engine import error_details, failure_output
+from app.detection.validation import compute_chunk_layout_hash, validate_detection_output
 
 
 class CheckpointStore(Protocol):
@@ -34,6 +38,9 @@ class CheckpointStore(Protocol):
     def is_company_completed(self, scan_run_id: str, company_id: str) -> bool:
         ...
 
+    def get_company_status(self, scan_run_id: str, company_id: str) -> DomainRunResult | None:
+        ...
+
 
 class InMemoryCheckpointStore:
     """In-memory implementation for local runs and unit/integration testing."""
@@ -44,27 +51,33 @@ class InMemoryCheckpointStore:
         self._company_statuses: dict[tuple[str, str], DomainRunResult] = {}
 
     def get_page_checkpoint(self, company_id: str, canonical_url: str) -> PageCheckpoint | None:
-        return self._page_checkpoints.get((company_id, canonical_url))
+        checkpoint = self._page_checkpoints.get((company_id, canonical_url))
+        return checkpoint.model_copy(deep=True) if checkpoint else None
 
     def save_processed_page(self, page: ProcessedPage) -> None:
-        self._page_checkpoints[(page.company_id, page.canonical_url)] = PageCheckpoint(
+        checkpoint = PageCheckpoint(
             company_id=page.company_id,
             canonical_url=page.canonical_url,
             content_hash=page.content_hash,
             detection_version=page.detection_version,
             processing_status=page.processing_status,
-        )
-        self.saved_pages.append(page)
+            chunk_layout_hash=compute_chunk_layout_hash(page),
+            detection_output=page.detection_output,
+            processing_key=page.processing_key,
+        ).model_copy(deep=True)
+        self._page_checkpoints[(page.company_id, page.canonical_url)] = checkpoint
+        self.saved_pages.append(page.model_copy(deep=True))
 
     def mark_company_status(self, scan_run_id: str, result: DomainRunResult) -> None:
-        self._company_statuses[(scan_run_id, result.company_id)] = result
+        self._company_statuses[(scan_run_id, result.company_id)] = result.model_copy(deep=True)
 
     def is_company_completed(self, scan_run_id: str, company_id: str) -> bool:
         res = self._company_statuses.get((scan_run_id, company_id))
         return res is not None and res.status == "completed"
 
     def get_company_status(self, scan_run_id: str, company_id: str) -> DomainRunResult | None:
-        return self._company_statuses.get((scan_run_id, company_id))
+        result = self._company_statuses.get((scan_run_id, company_id))
+        return result.model_copy(deep=True) if result else None
 
 
 def serialize_run_output(summary: RunSummary, pages: list[ProcessedPage]) -> str:
@@ -85,8 +98,9 @@ class PipelineOrchestrator:
         processor: ContentProcessor | None = None,
         checkpoint_store: CheckpointStore | None = None,
         detector: Callable[[ProcessedPage], dict[str, Any]] | None = None,
-        detection_version: str = "rules-v1",
+        detection_version: str | None = None,
         on_processed_page: Callable[[ProcessedPage], None] | None = None,
+        downstream_version: str = "downstream-v1",
     ) -> None:
         self.crawler = crawler or WebsiteCrawler()
         self.processor = processor or ContentProcessor(
@@ -95,7 +109,21 @@ class PipelineOrchestrator:
         )
         self.store: CheckpointStore = checkpoint_store or InMemoryCheckpointStore()
         self.detector = detector
-        self.detection_version = detection_version
+        detector_version = getattr(detector, "detection_version", None)
+        if detection_version and detector_version and detection_version != detector_version:
+            raise ValueError("Pipeline and detector versions must agree")
+        self.detection_version = detection_version or detector_version or "rules-v1"
+        if on_processed_page is not None and not downstream_version.strip():
+            raise ValueError("Downstream callback version must be nonempty")
+        self.processing_key = hashlib.sha256(json.dumps({
+            "stage": "detection" if detector is not None else "processing",
+            "detection_version": self.detection_version,
+            "max_chunk_chars": self.processor.max_chunk_chars,
+            "max_chunks_per_page": self.processor.max_chunks_per_page,
+            "processing_contract": "content-v1",
+            "downstream_enabled": on_processed_page is not None,
+            "downstream_version": downstream_version if on_processed_page is not None else None,
+        }, sort_keys=True).encode("utf-8")).hexdigest()
         self.on_processed_page = on_processed_page
 
     async def run_batch(
@@ -103,139 +131,175 @@ class PipelineOrchestrator:
         targets: list[CompanyTarget],
         scan_run_id: str | None = None,
     ) -> tuple[RunSummary, list[ProcessedPage]]:
-        """Run pipeline across a batch of verified companies with resume & versioned reprocessing."""
+        """Run with validated results and checkpoints scoped to mode/version/chunk policy."""
         run_id = scan_run_id or f"run_{uuid.uuid4().hex[:12]}"
-        summary = RunSummary(
-            scan_run_id=run_id,
-            status="running",
-            detection_version=self.detection_version,
-        )
+        summary = RunSummary(scan_run_id=run_id, status="running",
+                             detection_version=self.detection_version,
+                             processing_key=self.processing_key)
         emitted_pages: list[ProcessedPage] = []
 
         for target in targets:
-            # Resume support: skip companies already completed in this scan_run_id
-            if self.store.is_company_completed(run_id, target.company_id):
-                summary.companies_skipped_resumed += 1
-                summary.domain_results.append(
-                    DomainRunResult(
-                        company_id=target.company_id,
-                        normalized_domain=target.normalized_domain,
-                        status="skipped",
-                    )
-                )
-                continue
-
-            # Mark company as 'running' before crawling (aligned with scan_run_companies.status)
-            self.store.mark_company_status(
-                run_id,
-                DomainRunResult(
-                    company_id=target.company_id,
-                    normalized_domain=target.normalized_domain,
-                    status="running",
-                ),
-            )
-
-            summary.companies_attempted += 1
+            stats = dict(pages_crawled=0, pages_processed=0, pages_unchanged=0,
+                         pages_reprocessed=0, pages_js_skipped=0, pages_truncated=0)
+            attempted = False
             try:
+                getter = getattr(self.store, "get_company_status", None)
+                previous_company = getter(run_id, target.company_id) if callable(getter) else None
+                if (previous_company is not None and previous_company.status == "completed"
+                        and previous_company.processing_key == self.processing_key):
+                    summary.companies_skipped_resumed += 1
+                    summary.domain_results.append(DomainRunResult(
+                        company_id=target.company_id, normalized_domain=target.normalized_domain,
+                        status="skipped", processing_key=self.processing_key,
+                    ))
+                    continue
+                summary.companies_attempted += 1
+                attempted = True
+                self.store.mark_company_status(run_id, DomainRunResult(
+                    company_id=target.company_id, normalized_domain=target.normalized_domain,
+                    status="running", processing_key=self.processing_key,
+                ))
                 crawled: list[CrawledPage] = await self.crawler.crawl_company(target)
-                pages_processed = 0
-                pages_unchanged = 0
-                pages_reprocessed = 0
-                pages_js_skipped = 0
-                pages_truncated = 0
+                stats["pages_crawled"] = len(crawled)
+                failed_pages, partial_pages, completed_pages = 0, 0, 0
+                problems: list[str] = []
 
                 for page in crawled:
+                    if page.company_id != target.company_id or not is_same_domain(page.canonical_url, target.normalized_domain):
+                        failed_pages += 1
+                        problems.append("crawler_source_mismatch")
+                        continue
                     if page.crawl_status == "js_rendered_skipped":
-                        pages_js_skipped += 1
+                        stats["pages_js_skipped"] += 1
                         continue
                     if page.crawl_status != "ok" or not page.raw_html:
+                        if page.crawl_status in ("http_error", "timeout", "error", "unsafe_url") or page.crawl_status == "ok":
+                            failed_pages += 1
+                            problems.append("crawl_failed_or_empty")
                         continue
+                    try:
+                        processed = self.processor.process(page, normalized_domain=target.normalized_domain)
+                        processed.detection_version = self.detection_version
+                        processed.processing_key = self.processing_key
+                        checkpoint = self.store.get_page_checkpoint(processed.company_id, processed.canonical_url)
+                        matches = (
+                            checkpoint is not None
+                            and bool(processed.content_hash)
+                            and checkpoint.content_hash == processed.content_hash
+                            and checkpoint.detection_version == self.detection_version
+                            and checkpoint.processing_key == self.processing_key
+                            and checkpoint.chunk_layout_hash == compute_chunk_layout_hash(processed)
+                        )
+                        previous_output = checkpoint.detection_output if matches else None
+                        if self.detector is None:
+                            reusable = (matches and checkpoint.processing_status == "processed"
+                                        and checkpoint.detection_output is None)
+                        else:
+                            reusable = False
+                            if matches and checkpoint.processing_status == "classified" and previous_output is not None:
+                                try:
+                                    cached = validate_detection_output(previous_output, processed,
+                                                                       expected_detection_version=self.detection_version)
+                                    reusable = cached.processing_status == "classified"
+                                except Exception:
+                                    previous_output = None
+                        if reusable:
+                            stats["pages_unchanged"] += 1
+                            continue
+                        if checkpoint is not None:
+                            stats["pages_reprocessed"] += 1
+                        if processed.truncated:
+                            stats["pages_truncated"] += 1
 
-                    processed = self.processor.process(page, normalized_domain=target.normalized_domain)
-                    processed.detection_version = self.detection_version
+                        validated = None
+                        if self.detector is not None:
+                            try:
+                                resumable = getattr(self.detector, "detect", None)
+                                source_copy = processed.model_copy(deep=True)
+                                raw = (resumable(source_copy, previous_output=previous_output)
+                                       if callable(resumable) else self.detector(source_copy))
+                                validated = validate_detection_output(raw, processed,
+                                                                      expected_detection_version=self.detection_version)
+                                if validated.processing_status not in ("classified", "partial_truncated", "failed"):
+                                    raise ValueError("Nonterminal detector result")
+                                processed.detection_output = validated.model_dump(mode="json")
+                                processed.processing_status = validated.processing_status
+                                statuses = {result.chunk_index: result.processing_status for result in validated.chunk_results}
+                                for chunk in processed.chunks:
+                                    chunk.processing_status = statuses[chunk.chunk_index]
+                            except Exception as exc:
+                                code, retryable = error_details(exc)
+                                processed.processing_status = "failed"
+                                try:
+                                    processed.detection_output = failure_output(
+                                        processed, self.detection_version, code, retryable=retryable)
+                                except Exception:
+                                    processed.detection_output = None
+                                for chunk in processed.chunks:
+                                    chunk.processing_status = "failed"
 
-                    prev_cp = self.store.get_page_checkpoint(
-                        processed.company_id, processed.canonical_url
-                    )
-                    content_same = (
-                        prev_cp is not None
-                        and bool(processed.content_hash)
-                        and prev_cp.content_hash == processed.content_hash
-                    )
-                    version_same = (
-                        prev_cp is not None
-                        and prev_cp.detection_version == self.detection_version
-                    )
+                        # Downstream writes must succeed before checkpointing completion.
+                        # Give callbacks an isolated snapshot; they cannot rewrite validated source.
+                        if self.on_processed_page is not None and processed.processing_status != "failed":
+                            try:
+                                self.on_processed_page(processed.model_copy(deep=True))
+                            except Exception:
+                                processed.processing_status = "failed"
+                                if validated is not None:
+                                    processed.detection_output = failure_output(
+                                        processed, self.detection_version, "downstream_callback_failed",
+                                        retryable=True, previous=validated)
+                                problems.append("downstream_callback_failed")
+                        self.store.save_processed_page(processed)
+                        emitted_pages.append(processed.model_copy(deep=True))
+                        stats["pages_processed"] += 1
+                        if processed.processing_status == "failed":
+                            failed_pages += 1
+                            problems.append("page_processing_failed")
+                        elif processed.processing_status == "partial_truncated":
+                            partial_pages += 1
+                            problems.append("unprocessed_content")
+                        else:
+                            completed_pages += 1
+                    except Exception:
+                        # Keep processing other URLs. No exception body/provider secrets in logs.
+                        failed_pages += 1
+                        problems.append("page_processing_or_persistence_failed")
 
-                    if content_same and version_same:
-                        pages_unchanged += 1
-                        continue
-
-                    if prev_cp is not None:
-                        pages_reprocessed += 1
-
-                    if processed.truncated:
-                        pages_truncated += 1
-
-                    # Integrate optional Detection JSON output & per-chunk processing_status
-                    if self.detector is not None:
-                        try:
-                            processed.detection_output = self.detector(processed)
-                            for chunk in processed.chunks:
-                                chunk.processing_status = "classified"
-                            processed.processing_status = (
-                                "partial_truncated" if processed.truncated else "classified"
-                            )
-                        except Exception as det_exc:
-                            processed.detection_output = {"error": str(det_exc)}
-                            for chunk in processed.chunks:
-                                chunk.processing_status = "failed"
-                            processed.processing_status = "failed"
-
-                    self.store.save_processed_page(processed)
-                    emitted_pages.append(processed)
-                    pages_processed += 1
-                    if self.on_processed_page is not None:
-                        self.on_processed_page(processed)
-
-                domain_result = DomainRunResult(
-                    company_id=target.company_id,
-                    normalized_domain=target.normalized_domain,
-                    status="completed",
-                    pages_crawled=len(crawled),
-                    pages_processed=pages_processed,
-                    pages_unchanged=pages_unchanged,
-                    pages_reprocessed=pages_reprocessed,
-                    pages_js_skipped=pages_js_skipped,
-                    pages_truncated=pages_truncated,
+                has_progress = completed_pages + partial_pages + stats["pages_unchanged"] > 0
+                status = ("partial" if has_progress else "failed") if failed_pages else (
+                    "partial" if partial_pages else "completed")
+                result = DomainRunResult(
+                    company_id=target.company_id, normalized_domain=target.normalized_domain,
+                    status=status, processing_key=self.processing_key,
+                    error=",".join(dict.fromkeys(problems)) or None, **stats,
                 )
-                self.store.mark_company_status(run_id, domain_result)
-                summary.domain_results.append(domain_result)
+            except Exception:
+                if not attempted:
+                    summary.companies_attempted += 1
+                result = DomainRunResult(
+                    company_id=target.company_id, normalized_domain=target.normalized_domain,
+                    status="failed", processing_key=self.processing_key,
+                    error="domain_processing_failed", **stats,
+                )
+            try:
+                self.store.mark_company_status(run_id, result)
+            except Exception:
+                result.status = "failed"
+                result.error = "company_checkpoint_write_failed"
+            summary.domain_results.append(result)
+            if result.status == "completed":
                 summary.companies_succeeded += 1
-                summary.pages_crawled += len(crawled)
-                summary.pages_processed += pages_processed
-                summary.pages_unchanged += pages_unchanged
-                summary.pages_reprocessed += pages_reprocessed
-                summary.pages_js_skipped += pages_js_skipped
-                summary.pages_truncated += pages_truncated
-
-            except Exception as exc:
-                domain_result = DomainRunResult(
-                    company_id=target.company_id,
-                    normalized_domain=target.normalized_domain,
-                    status="failed",
-                    error=str(exc),
-                )
-                self.store.mark_company_status(run_id, domain_result)
-                summary.domain_results.append(domain_result)
+            elif result.status == "partial":
+                summary.companies_partial += 1
+            else:
                 summary.companies_failed += 1
+            for name, value in stats.items():
+                setattr(summary, name, getattr(summary, name) + value)
 
         summary.finished_at = utc_now()
-        if summary.companies_failed == 0:
-            summary.status = "completed"
-        elif summary.companies_succeeded > 0 or summary.companies_skipped_resumed > 0:
-            summary.status = "partial"
-        else:
-            summary.status = "failed"
-
+        statuses = [result.status for result in summary.domain_results]
+        incomplete = any(status in ("failed", "partial") for status in statuses)
+        progress = any(status in ("completed", "partial", "skipped") for status in statuses)
+        summary.status = ("partial" if progress else "failed") if incomplete else "completed"
         return summary, emitted_pages

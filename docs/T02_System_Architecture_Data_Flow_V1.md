@@ -473,8 +473,8 @@ Với `clean_text = "Company seeks an external AI training provider for employee
 
 ```json
 {
-  "schema_version": "detection-output-v1",
-  "detection_version": "taxonomy-v1.topic-v1.rules-v1.prompt-none.model-none.chunk-v1.confidence-v0",
+  "schema_version": "detection-output-v2",
+  "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v1.training-demand-chunk-v1.schema-v2.model-none.confidence-v0.chunk-v1",
   "company_id": "example-company",
   "page_id": "example-page",
   "source_url": "https://example.com/training",
@@ -483,7 +483,11 @@ Với `clean_text = "Company seeks an external AI training provider for employee
   "truncated": false,
   "unprocessed_char_count": 0,
   "chunk_results": [
-    {"chunk_index": 0, "processing_status": "classified", "error_code": null}
+    {
+      "chunk_index": 0,
+      "processing_status": "classified",
+      "error_code": null
+    }
   ],
   "signals": [
     {
@@ -491,21 +495,30 @@ Với `clean_text = "Company seeks an external AI training provider for employee
       "demand_status": "confirmed",
       "business_role": "buyer",
       "qualification": "direct_demand",
-      "topics": ["TOP04"],
+      "topics": [
+        "TOP04"
+      ],
       "evidence_text": "Company seeks an external AI training provider for employees.",
       "evidence_start": 0,
       "evidence_end": 61,
-      "chunk_indexes": [0],
+      "chunk_indexes": [
+        0
+      ],
       "evidence_validated": true,
       "classification_source": "rules",
       "confidence": null,
       "confidence_method": "not_calibrated",
       "review_status": "needs_review",
-      "review_reasons": ["confidence_not_calibrated"],
+      "review_reasons": [
+        "confidence_not_calibrated"
+      ],
       "reason": "Explicit request for an external provider to train employees."
     }
   ],
-  "errors": []
+  "errors": [],
+  "chunk_layout_hash": "fb624d84fc5dd122bbeee93a27f4cb6c54b58483f6300cfcb4c7de3fc906ba6b",
+  "processing_key": null,
+  "chunk_reviews": []
 }
 ```
 
@@ -513,16 +526,25 @@ Với `clean_text = "Company seeks an external AI training provider for employee
 - **Enum nghiệp vụ:** `intent` thuộc `looking_for_provider`, `internal_training`, `hiring_trainer_expert`, `workshop_event`, `technology_adoption`, `not_training_demand`. `business_role` thuộc `buyer`, `provider`, `partner`, `employer`, `unknown`; `qualification` thuộc `direct_demand`, `potential_demand`, `contextual_signal`, `excluded`. `demand_status` theo T03; `topics` là mảng mã TOP01–TOP07 không trùng, có thể rỗng khi không đủ căn cứ. Không dùng TOP07 thay cho thông tin bị thiếu.
 - **Trạng thái kỹ thuật:** Dùng các giá trị hiện có trong `ProcessingStatus`: `pending`, `processed`, `partial_truncated`, `classified`, `skipped_unchanged`, `failed`. Chunk chỉ `classified` khi output của chunk đã qua kiểm tra cấu trúc và evidence; lỗi chunk là `failed`, chunk chưa gọi là `pending`. Không đánh dấu đồng loạt mọi chunk thành công chỉ vì callback trả một `dict`.
 - **Tổng hợp theo trang:** Có chunk lỗi thì trang `failed`, giữ kết quả hợp lệ và trạng thái từng chunk để chạy lại phần lỗi; nếu không có lỗi nhưng bị cắt/chưa xử lý hết thì `partial_truncated`; chỉ `classified` khi toàn bộ nội dung trong phạm vi đã xử lý hợp lệ. `skipped_unchanged` chỉ dùng khi tái sử dụng được kết quả thành công đã lưu.
-- **Phân biệt kết quả:** `signals=[]`, `errors=[]`, trang `classified` nghĩa là đã phân tích đủ và không có tín hiệu. Cũng mảng rỗng nhưng `failed`/`partial_truncated` không chứng minh trang không có nhu cầu. Ứng viên có `qualification=excluded` giữ lý do để đánh giá, không trở thành cơ hội đủ điều kiện. `errors` chứa `chunk_index` (hoặc `null` nếu lỗi trang), `error_code`, `retryable`; không chứa secrets hoặc toàn bộ request API.
+- **Phân biệt kết quả:** Với v2, `signals=[]`, `errors=[]`, `chunk_reviews=[]` và trang `classified` mới biểu diễn phân tích đủ mà không có tín hiệu. `chunk_reviews` không rỗng nghĩa là có nội dung chưa xác định được về nghiệp vụ, dù xử lý kỹ thuật đã hoàn tất; không diễn giải là âm tính. Cũng mảng rỗng nhưng `failed`/`partial_truncated` không chứng minh trang không có nhu cầu. Ứng viên có `qualification=excluded` giữ lý do để đánh giá, không trở thành cơ hội đủ điều kiện. `errors` chứa `chunk_index` (hoặc `null` nếu lỗi trang), `error_code`, `retryable`; không chứa secrets hoặc toàn bộ request API.
 - **Review:** `review_status` thuộc `ready`, `needs_review`, `excluded`; nội dung loại trừ dùng `excluded`, nội dung chưa rõ hoặc chưa có confidence được kiểm chứng dùng `needs_review`. `classification_source` thuộc `rules`, `ai`, `hybrid`. Trạng thái review không thay thế nhãn T03 và không tự sửa `demand_status`.
 - **Bàn giao:** Pipeline bổ sung `page_title`, `published_at`, `fetched_at`, `detected_at`, liên kết lần chạy từ nguồn tin cậy khi lưu; không yêu cầu AI điền ngày còn thiếu. Chưa đưa SQL migration hoặc chọn AI provider vào contract này.
-- `[x]` **Hải – triển khai schema/validator bước đầu (16/12/2026):** `app/detection/schema.py` cung cấp Pydantic `DetectionOutput` và JSON Schema qua `DetectionOutput.model_json_schema()`; không tạo bản JSON schema riêng cần đồng bộ thủ công. `app/detection/validation.py` cung cấp `validate_detection_output(payload, page, expected_detection_version=...)` cho dict hoặc JSON string, kiểm tra nguồn/hash/chunk/quote và trả model hợp lệ. Sai cấu trúc phát sinh `pydantic.ValidationError`; sai nguồn/evidence phát sinh `DetectionValidationError` có mã lỗi, không sửa quote hoặc biến lỗi thành negative.
-- **Giới hạn triển khai:** Validator xác minh chuỗi và nguồn, chưa tự chứng minh ngữ nghĩa buyer demand hoặc phát hiện mọi timeline/budget/contact suy diễn trong lời giải thích. Chưa có threshold được duyệt nên API validator hiện từ chối `review_status=ready`; kết quả hợp lệ vẫn để review. Callback pipeline phải gọi validator trước khi lưu/cập nhật thành công; chưa tự tích hợp vào orchestrator trong đợt H03/H05 này.
+- `[x]` **Hải – triển khai schema/validator bước đầu (16/12/2026):** `app/detection/schema.py` cung cấp Pydantic `DetectionOutput` để đọc v1; kết quả mới dùng `DetectionOutputV2` và JSON Schema qua `DetectionOutputV2.model_json_schema()`; không tạo bản JSON schema riêng cần đồng bộ thủ công. `app/detection/validation.py` cung cấp `validate_detection_output(payload, page, expected_detection_version=...)` cho dict hoặc JSON string, kiểm tra nguồn/hash/chunk/quote và trả model hợp lệ. Sai cấu trúc phát sinh `pydantic.ValidationError`; sai nguồn/evidence phát sinh `DetectionValidationError` có mã lỗi, không sửa quote hoặc biến lỗi thành negative.
+- **Giới hạn triển khai:** Validator xác minh chuỗi và nguồn, chưa tự chứng minh ngữ nghĩa buyer demand hoặc phát hiện mọi timeline/budget/contact suy diễn trong lời giải thích. Chưa có threshold được duyệt nên API validator hiện từ chối `review_status=ready`; kết quả hợp lệ vẫn để review. Pipeline H07 nay gọi validator trước khi lưu/cập nhật thành công; đợt H03/H05 trước chỉ cung cấp module độc lập.
 - `[x]` **Hải – baseline Rules và prompt (đợt 2, 16/12/2026):** `assess_rules(page, chunk_index)` trong `app/detection/rules.py` trả ứng viên cho mẫu tiếng Việt/Anh rõ chủ thể ngôi thứ nhất: tìm provider cho nhân viên, đào tạo nội bộ có kế hoạch/đã hoàn thành, quảng bá khóa học và tuyển dụng thông thường. Các ca khác giữ `review_reasons`, gồm phủ định, chủ thể bên thứ ba, nhiều hoạt động/câu, thời điểm hoặc topic/qualification còn `[!]`; không xem “không match rule” là kết luận âm tính. Baseline hiện không bao phủ đầy đủ sáu intent hoặc mọi cách diễn đạt.
 - **Prompt H03:** `build_chunk_messages(page, chunk_index)` trong `app/detection/prompt.py` tạo chỉ dẫn và dữ liệu website tách riêng; giới hạn mặc định 4.000 ký tự/chunk, vượt giới hạn thì báo lỗi, không cắt âm thầm. Prompt có phiên bản `PROMPT_VERSION`, Rules có `RULES_VERSION`; H07 phải đưa các phiên bản này vào `detection_version`. Chưa chọn provider/model, chưa có token budget hoặc gọi API trả phí.
 - **Phản hồi theo chunk:** `ChunkAssessment`/`CandidateSignal` trong `app/detection/candidates.py` là kiểu trung gian nội bộ của H03, không thay page-level JSON contract phía trên. Model chỉ trả nhãn, quote/offsets **cục bộ chunk**, reason và `review_reasons`; không được điền metadata nguồn, confidence hoặc trạng thái thành công. `parse_chunk_response(...)` kiểm tra schema/quote, nhận refusal tường minh qua tham số `refusal`, phát sinh `ChunkResponseError` cho refusal/response rỗng; sai JSON/schema/evidence không chuyển thành negative.
-- **Bàn giao H07:** `materialize_assessment(..., source="rules" hoặc "ai")` kiểm chứng quote rồi đổi offsets về cấp trang, đặt confidence `null`/review theo policy hiện tại. Phải giữ cả `assessment.review_reasons` khi tổng hợp; danh sách signal trả riêng không chứng minh đã phân loại đủ chunk/trang. Chưa cắm kiểu trung gian này trực tiếp vào `PipelineOrchestrator.detector`; cần thống nhất lưu lý do review của chunk với Phước/Dũng, tránh làm mất các ca không có nhãn hợp lệ.
-- `[!]` **Phước & Dũng:** Tích hợp contract và kiểm tra JSON vào callback; ánh xạ `evidence_text` sang cột `evidence_quote` hiện có, lưu chunk results/review/errors và phiên bản theo thiết kế Supabase thống nhất. SQL hiện chưa có `demand_status`, `business_role`, `qualification`, trạng thái Detection và phiên bản tương ứng; chưa đánh dấu persistence đã khớp toàn bộ.
+- **Bàn giao H07:** `materialize_assessment(..., source="rules" hoặc "ai")` kiểm chứng quote rồi đổi offsets về cấp trang, đặt confidence `null`/review theo policy hiện tại. Phải giữ cả `assessment.review_reasons` khi tổng hợp; danh sách signal trả riêng không chứng minh đã phân loại đủ chunk/trang. `RulesPageDetector` trong `app/detection/engine.py` đã tổng hợp kiểu trung gian và cắm vào `PipelineOrchestrator.detector`; lý do review theo chunk được giữ trong output v2 thay vì biến ca không có nhãn thành âm tính.
+- `[!]` **Phước & Dũng – persistence thực:** Review tích hợp H07, ánh xạ `evidence_text` sang `evidence_quote`, lưu nguyên output v2 cùng chunk reviews/errors và metadata checkpoint. Nhánh `feat/dung-d04-schema-update` đã đề xuất các trường Detection/JSONB nhưng chưa merge tại lúc kiểm tra; không tự merge hoặc sửa migration của Dũng. Chưa nghiệm thu lưu/truy xuất Supabase thực.
+
+### Tích hợp H07 và schema v2 (Hải)
+
+- **V2:** Bổ sung `chunk_reviews` để giữ nội dung mơ hồ không tạo signal, `chunk_layout_hash` để phát hiện thay đổi văn bản/offsets/chunk và `processing_key` để gắn kết quả với cấu hình pipeline. Bộ đọc vẫn nhận v1; callback trả dict tùy ý hoặc JSON sai schema không được coi là thành công. `processing_status=classified` của v2 xác nhận đã phân tích chunk, không xác nhận người review đã duyệt mọi nhãn.
+- **Checkpoint:** `processing_key` kết hợp chế độ extraction/Detection, Detection version, giới hạn chunk, cờ bật callback và `downstream_version`. Thay logic callback/lưu/chấm điểm phải đổi `downstream_version`; thay logic phân loại phải đổi `detection_version`. Rerun cùng `scan_run_id` là resume, chỉ bỏ qua company completed có key khớp; muốn quét nội dung mới trên website phải bắt đầu một run mới.
+- **Resume theo chunk:** Khi nguồn, version, key và layout giữ nguyên, `RulesPageDetector.detect(page, previous_output=...)` dùng lại chunk đã phân tích/ground thành công và review tương ứng, chỉ gọi lại chunk lỗi. Khi nội dung/layout/version/key thay đổi hoặc cache hỏng thì xử lý lại; không mất dữ liệu nguồn hoặc tự sửa quote.
+- **Kết quả và lỗi:** Gộp quan sát có cùng vị trí evidence/nhãn/topic từ các chunk chồng lấn; nếu nhãn/topic mâu thuẫn thì giữ lý do review thay vì chọn một bên hoặc nhân signal. Không đoán các vị trí/sự kiện khác nhau là một. Failed/partial phản ánh chưa hoàn tất kỹ thuật; review-only phản ánh nghiệp vụ chưa xác định. `companies_partial` đếm company partial riêng với `companies_failed`, không cộng vào số company hoàn tất; xem `domain_results.status` để phân biệt. `pages_processed` đếm trang đã lưu kết quả xử lý, không đồng nghĩa số trang Detection thành công.
+- **CLI:** `.venv/Scripts/python.exe scripts/crawl_sample.py https://example.com --detect-rules` chạy crawler → processing → Rules → validator → checkpoint in-memory và in JSON (thay URL bằng nguồn doanh nghiệp đã xác minh khi thử thực tế). Không gọi AI. Exit code 0/1/2 lần lượt completed/failed/partial; CLI này chưa phải workflow Supabase production.
+- **Bàn giao store:** `get_company_status` cần giữ key tại thời điểm hoàn tất; `save_processed_page` phải commit kết quả và checkpoint cùng nhau. Callback có thể được gọi lại sau lỗi nên các ghi downstream phải idempotent. Metadata chưa lưu hoặc checkpoint cũ không đủ thông tin thì xử lý lại, không suy ra hoàn tất. Thử nghiệm hiện dùng in-memory, không thêm backend thay thế Supabase hoặc tự lấy secrets.
 
 ### Confidence và review threshold đề xuất (Hải)
 
@@ -808,9 +830,9 @@ Không được retry vô hạn vì có thể làm tăng chi phí và gây quá 
 - **Lỗi tạm thời:** Với timeout, lỗi kết nối hoặc giới hạn dịch vụ tạm thời: retry có giới hạn theo cấu hình và ngân sách đã duyệt. Khi hết retry, ghi lỗi kỹ thuật, giữ trang có thể chạy lại và tiếp tục các trang/domain khác.
 - **Output không hợp lệ:** Với refusal, JSON không hợp lệ, nhãn ngoài schema hoặc evidence sai: không nhận output là phân loại thành công; ghi rõ lý do và chuyển review/xử lý lại theo chính sách được duyệt, không retry vô hạn.
 - Không biến lỗi thành `not_training_demand`, không tự gán confidence, không tự sinh tín hiệu nhu cầu. Nếu giữ kết quả Rules thì phải xác thực evidence và ghi rõ nguồn; việc đưa sang scoring phụ thuộc điều kiện tại mục 3.5.
-- `[!]` **Phước & Dũng – Detection lỗi vẫn cần chạy lại:** Bản `70b3ab7` đã gọi detector trước khi lưu trang và có checkpoint phiên bản, nhưng điều kiện bỏ qua chỉ xét hash/version, chưa xét `processing_status`. Detector lỗi bị lưu `failed` trong khi company vẫn được đánh dấu `completed`; cả resume cùng run và chạy run mới đều có thể bỏ qua phần lỗi. Chỉ bỏ qua khi đã có kết quả thành công được lưu, đủ phạm vi và đúng phiên bản; lỗi/partial không được coi là hoàn tất. SQL `scan_run_companies` còn thiếu `pending`, `running` và đang mặc định `completed`, cần Dũng cập nhật.
+- `[x]` **Hải – sửa luồng H07:** `PipelineOrchestrator` đã kiểm chứng output trước khi lưu, giữ trạng thái từng chunk, không bỏ qua failed/partial và không đánh dấu company hoàn tất khi Detection/callback/store lỗi. Callback chạy trên snapshot riêng trước checkpoint thành công; lỗi một URL không dừng các URL khác. Kiểm thử offline đã bao phủ các lỗi từng bị ghi nhận ở bản `70b3ab7`; nghiệm thu Supabase vẫn chờ adapter/migration của Dũng.
 - **Phiên bản Detection (Hải):** `detection_version` định danh cấu hình gồm taxonomy, topic mapping, rules, prompt/schema, model khi có AI, chính sách chunk và confidence. Thay đổi thành phần ảnh hưởng kết quả phải đổi phiên bản dù `content_hash` giữ nguyên. `schema_version` chỉ mô tả cấu trúc JSON, không thay thế `detection_version`. Khi schema chỉ đổi cách biểu diễn, có thể migrate thay vì gọi AI lại nếu được các owner xác nhận.
-- `[!]` **Phước & Dũng – lưu checkpoint:** Lưu theo `(company_id, canonical_url, content_hash, detection_version)` và kết quả từng chunk; chỉ ghi nhận detection hoàn tất sau khi kết quả/chứng cứ được lưu thành công. Resume không bỏ qua company có chunk lỗi/chưa xử lý hoặc phiên bản Detection khác. Khi chạy lại không nhân bản tín hiệu đã lưu; Dũng chốt cách lưu lịch sử, chunk status và upsert trong Supabase. Chỉ có `InMemoryCheckpointStore` hiện chưa chứng minh resume qua các lần GitHub Actions.
+- `[!]` **Phước & Dũng – checkpoint bền vững:** Lưu/truy xuất kết quả và checkpoint nguyên tử, dựa trên `(company_id, canonical_url, content_hash, detection_version)` cùng `processing_key` và `chunk_layout_hash`. Adapter cần trả `PageCheckpoint.detection_output` để dùng lại chunk tốt; key công ty không lưu/không biết phải giữ `None`, không tự điền key hiện tại để bỏ qua công việc. Dũng chốt upsert/lịch sử và ánh xạ metadata vào Supabase; `InMemoryCheckpointStore` mới chứng minh luồng offline, chưa chứng minh phục hồi qua các GitHub Actions runner.
 
 # 6. Cơ chế chạy hệ thống
 
@@ -1054,10 +1076,10 @@ Quy ước trạng thái:
 
 1. `[x]` **(Mục 3.4 – Hải)** Xác nhận baseline `4000` ký tự × `10` chunks, offsets và quy tắc không suy diễn phần chưa xử lý; `[!]` giới hạn token/API cần model đã duyệt.
 2. `[x]` **(Mục 3.5 – Hải)** Bổ sung contract JSON, enum T03, `processing_status` tách `demand_status`, quy tắc chunk/evidence và ca nghiệm thu tích hợp.
-3. `[!]` **(Mục 3.5 – Phước & Dũng)** Tích hợp validator/output, lưu review/errors/chunk status/version; SQL chưa có đủ trường Detection theo yêu cầu.
+3. `[x]` **(Mục 3.5 – Hải)** Đã tích hợp validator, tổng hợp v2 và giữ chunk reviews/errors trong pipeline. `[!]` Phước/Dũng review contract/store và kiểm chứng Supabase thực.
 4. `[x]` **(Mục 3.5 – Hải)** Đề xuất thang confidence, phương pháp hiệu chuẩn và ngưỡng chạy thử. `[!]` Còn thu thập/gán nhãn tập mẫu, chạy đánh giá thực tế; Tuyển chốt threshold và tiêu chí nghiệm thu sau báo cáo.
 5. `[x]` **(Mục 3.3, 3.5 – Tuyển)** Đã chốt HTML tĩnh, bỏ qua JavaScript rendering, PDF/DOCX chỉ lưu URL và metadata.
-6. `[!]` **(Mục 5.2 – Phước & Dũng, Hải phối hợp)** Sửa bỏ qua detection lỗi/partial, xác nhận checkpoint bền vững và upsert khi nội dung/phiên bản thay đổi.
+6. `[x]` **(Mục 5.2 – Hải)** Đã sửa bỏ qua Detection lỗi/partial, hỗ trợ chạy lại theo key/phiên bản/layout và tái sử dụng chunk tốt. `[!]` Dũng/Phước xác nhận checkpoint bền vững và upsert thực.
 
 ## 13.5. Tuyển – Product/Business Owner (PIC)
 

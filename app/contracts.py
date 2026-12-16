@@ -119,6 +119,7 @@ class ProcessedPage(BaseModel):
     processing_status: ProcessingStatus = "processed"
     detection_version: str | None = None
     detection_output: dict[str, Any] | None = None
+    processing_key: str | None = None
     discovered_attachments: list[AttachmentMeta] = Field(default_factory=list)
 
 
@@ -130,6 +131,9 @@ class PageCheckpoint(BaseModel):
     content_hash: str
     detection_version: str | None = None
     processing_status: ProcessingStatus = "processed"
+    chunk_layout_hash: str | None = None
+    detection_output: dict[str, Any] | None = None
+    processing_key: str | None = None
 
 
 class DomainRunResult(BaseModel):
@@ -145,6 +149,7 @@ class DomainRunResult(BaseModel):
     pages_js_skipped: int = 0
     pages_truncated: int = 0
     error: str | None = None
+    processing_key: str | None = None
 
 
 class RunSummary(BaseModel):
@@ -153,11 +158,13 @@ class RunSummary(BaseModel):
     scan_run_id: str
     status: RunStatus = "pending"
     detection_version: str = "rules-v1"
+    processing_key: str | None = None
     started_at: datetime = Field(default_factory=utc_now)
     finished_at: datetime | None = None
     companies_attempted: int = 0
     companies_succeeded: int = 0
     companies_failed: int = 0
+    companies_partial: int = 0
     companies_skipped_resumed: int = 0
     pages_crawled: int = 0
     pages_processed: int = 0

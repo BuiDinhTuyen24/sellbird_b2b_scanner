@@ -350,7 +350,7 @@ Phạm vi trách nhiệm:
 | H04 – Classifier API | Adapter provider/model được duyệt, giới hạn đầu vào, usage/cost và lỗi | Chờ phê duyệt provider/model và ngân sách phù hợp; không mặc định bật AI trả phí |
 | H05 – Evidence validator | Quote đúng nguồn/hash/offsets và hỗ trợ kết luận, ca mismatch/thiếu ngữ cảnh | Đã có kiểm tra nguồn/hash/chunk/quote tại `app/detection/validation.py` và test; phần ngữ nghĩa, dữ liệu thực và tích hợp còn tiếp tục |
 | H06 – Quality report | So sánh Rules/Hybrid, false positive/negative, đề xuất threshold có dữ liệu | Chưa có báo cáo đo; phụ thuộc H02, baseline chạy được và PIC review |
-| H07 – Integration | Contract/sample JSON, ca kiểm thử Classification → Scoring → Persistence | Thiết kế tại T02/T05; chờ Phước/Dũng tích hợp validator, checkpoint và schema |
+| H07 – Integration | Contract/sample JSON, ca kiểm thử Classification → Scoring → Persistence | Đã tích hợp processing → Rules/validator → checkpoint offline, resume theo chunk và callback có phiên bản; còn Scoring policy, store/upsert Supabase thực và review Phước/Dũng |
 
 Scoring thực thi theo policy T05 do Tuyển chốt; Hải phụ trách chất lượng đầu vào/logic và phối hợp Phước tích hợp, Dũng lưu trữ. Không chuyển quyền quyết định trọng số/ngưỡng sang classifier.
 
@@ -363,6 +363,12 @@ Scoring thực thi theo policy T05 do Tuyển chốt; Hải phụ trách chất 
 Mỗi mẫu chỉ lưu **trích đoạn tối đa 18 từ**, offsets trên `clean_text` tại lúc đọc, hash trích đoạn, hash/độ dài nội dung nguồn, URL cuối, thời điểm lấy và provenance robots. `snapshot_scope=excerpt_only` không có nghĩa đã lưu toàn trang; `source_content_hash` không thay bản nội dung toàn trang đã lưu để kiểm chứng offline. Không lưu HTML/toàn bài hoặc contact cá nhân. `app/detection/dataset.py` kiểm tra cấu trúc/provenance, không xác nhận nhãn nghiệp vụ. Toàn bộ mẫu để `annotation_status=pending_pic_review`, `split=unassigned`; positive là đề xuất hoạt động liên quan đào tạo, không mặc định nhu cầu mua hiện tại.
 
 **Kết quả kiểm thử đợt 3:** `.venv/Scripts/python.exe -m unittest discover -s tests` đạt **83/83 tests**, gồm 17 test H02 mới về hash/offsets, domain, trạng thái annotation, excerpt, robots/redirect/403 và tính nhất quán giữa manifest/mẫu/log. Test không gọi mạng; đợt thu thập nguồn thực là thao tác riêng có ghi thời điểm. Chưa có phép đo accuracy/precision/recall trên các nhãn đề xuất này.
+
+**Tiến độ H07 đợt 4 (Hải – 16/12/2026):** `RulesPageDetector` trong `app/detection/engine.py` tổng hợp chunk thành output **detection-output-v2**, giữ `chunk_reviews` độc lập với lỗi kỹ thuật và signal. Bộ đọc vẫn hỗ trợ v1. `PipelineOrchestrator` kiểm chứng schema/nguồn/evidence trước khi lưu, không tự đánh dấu mọi chunk thành công; chỉ bỏ qua kết quả hoàn tất có cùng nguồn/version/processing key/layout. Chunk tốt và review được dùng lại khi chunk khác lỗi; đổi nội dung, Detection version, cấu hình chunk hoặc bật/đổi phiên bản downstream callback sẽ xử lý lại.
+
+**Kiểm thử H07:** `.venv/Scripts/python.exe -m unittest discover -s tests` đạt **116/116 tests** (33 test H07 mới và 83 test trước). Có ca pipeline → Detection → checkpoint, review-only, cache hỏng, schema/quote sai, lỗi store/callback, nguồn crawler sai company/domain, khởi tạo lại pipeline và dùng lại chunk tốt, đổi version/chế độ/chunk policy, partial/truncated và CLI offline. CLI có `--detect-rules`; không gọi AI, không lấy secrets và không ghi DB thật trong test.
+
+**Giới hạn nghiệm thu:** Checkpoint hiện là in-memory phục vụ test/local; khởi tạo lại đối tượng pipeline với cùng store chưa chứng minh dữ liệu sống qua một runner mới. `CheckpointStore` bổ sung đọc kết quả cũ (`detection_output`, `chunk_layout_hash`, `processing_key`) và trạng thái company theo key. Dũng/Phước cần lưu kết quả/checkpoint trong cùng giao dịch, đọc lại đúng metadata (gồm processing key và số company partial tách khỏi failed), bảo đảm downstream upsert idempotent và kiểm thử kết nối Supabase thực; key chưa biết phải để `None` để tránh bỏ qua sai. Logic scoring vẫn theo T05 chờ PIC chốt, chưa tự chấm hoặc phát hành `ready` chỉ vì pipeline completed.
 
 ### 5.4. Tuyển – Phụ trách sản phẩm và nghiệp vụ
 
@@ -594,9 +600,9 @@ Các chỉ số cần theo dõi:
 
 | Chỉ số | Cách đếm/ý nghĩa đề xuất |
 |---|---|
-| Detection hoàn tất | Số trang `classified` trên số trang đủ điều kiện được đưa vào Detection; trang fail/partial/pending báo riêng, không tính là thành công |
+| Detection hoàn tất | Số trang `classified` trên số trang đủ điều kiện được đưa vào Detection; đây là hoàn tất kỹ thuật, không phải review nghiệp vụ đã duyệt. Fail/partial/pending báo riêng |
 | Schema/evidence error rate | Số output lỗi schema hoặc evidence trên số output đã kiểm tra tương ứng; không gộp timeout/chunk chưa gọi vào mẫu số này |
-| Review rate | Số ứng viên `needs_review` trên số ứng viên đã có kết quả; không cộng chunk chưa xử lý thành ứng viên giả |
+| Review rate | Báo riêng tỷ lệ signal `needs_review` trên số signal có kết quả và tỷ lệ chunk có `chunk_reviews` trên số chunk đã phân tích; không làm mất review-only chunk hoặc cộng chunk chưa xử lý thành ứng viên giả |
 | Coverage bị hụt | Số trang truncated và ký tự chưa đọc, chunk failed/pending; JS bỏ qua và URL PDF/DOCX chưa parse báo riêng, không gọi là false negative đã biết |
 | Chất lượng nhãn/topic | Precision/recall/F1 trên mẫu có nhãn chuẩn độc lập; số tín hiệu phát hiện trong run không thay thế phép đo chất lượng |
 | Tín hiệu mới/trùng | Đếm theo tín hiệu đã lưu/upsert thành công sau dedup; số topic/chunk/lần quan sát không làm tăng số signal duy nhất |
@@ -604,10 +610,10 @@ Các chỉ số cần theo dõi:
 
 - **Phạm vi đếm:** Mỗi báo cáo ghi `scan_run_id`, đơn vị trang/chunk/signal, phiên bản Detection/Scoring, mẫu số và các phần bị loại khỏi mẫu số. Mẫu số bằng 0 ghi không xác định thay vì tỷ lệ 0%; Dũng/Phước phối hợp bảo đảm log đủ dữ liệu để tính.
 - **Lỗi AI/validator:** Retry lỗi tạm thời có giới hạn theo T02; refusal/schema/quote lỗi ghi reason và giữ review/chạy lại. Rules fallback nếu có phải ghi nguồn phân loại và qua validator; không tự sinh signal hoặc gán `not_training_demand` vì AI lỗi.
-- **Lỗi pipeline/lưu trữ:** Không coi detection/company hoàn tất khi kết quả chưa lưu thành công, còn chunk lỗi hoặc phiên bản thay đổi. T02 đã ghi vấn đề skip theo hash/version trong orchestrator hiện tại; Phước/Dũng cần kiểm chứng sửa lỗi trước khi nghiệm thu resume bền vững.
+- **Lỗi pipeline/lưu trữ:** Không coi detection/company hoàn tất khi kết quả chưa lưu thành công, còn chunk lỗi hoặc phiên bản thay đổi. H07 đã sửa skip theo hash/version, thêm kiểm chứng output và phạm vi processing key/layout trong orchestrator; cần adapter Supabase và kiểm thử persistent thực trước khi nghiệm thu resume qua runner.
 - **Phân loại sai:** Lưu ID nguồn, evidence, output, nhãn reviewer và reason; đánh giá nguyên nhân do nguồn/chunk/rule/model hay policy. Chỉ đưa mẫu vào tập phát triển để sửa lỗi khi vẫn giữ tập đánh giá độc lập; thay đổi rule/topic ảnh hưởng nhãn phải đổi `detection_version`.
 - **Re-score:** Freshness tính một lần tại `scored_at` theo quyết định T05; rerun không tự làm mới điểm. Khi thay policy/đầu vào, re-score có chủ đích cần giữ lịch sử và không thay bản chất nhãn.
-- `[!]` **Phước & Dũng, Hải phối hợp:** Hoàn thiện validator integration, trạng thái chunk, lưu phiên bản và checkpoint Supabase theo T02/T05; SQL còn thiếu trường/trạng thái Detection. Bộ đếm ở trên là yêu cầu theo dõi, chưa xác nhận đã được triển khai.
+- `[!]` **Phước & Dũng, Hải phối hợp:** Review tích hợp H07 và lưu nguyên output v2/chunk reviews, phiên bản, key/layout trong checkpoint Supabase. Nhánh SQL D04 mới của Dũng đã được đối chiếu nhưng chưa merge tại thời điểm này; chưa sửa migration hoặc truy cập DB thật. Bộ đếm/coverage và persistence thực vẫn cần kiểm chứng.
 
 ## 10. Chi phí và phương án mở rộng
 
@@ -706,7 +712,7 @@ Mỗi phương án cần có:
 2. `[!]` **(Mục 5.3, 7.5 – Hải & Tuyển)** Pilot H02 đã có 12 trích đoạn nguồn thực/nhãn đề xuất ở đợt 3; cần PIC review, bổ sung coverage và tạo tập đánh giá độc lập trước H06. Schema/validator và Rules/prompt đã có module/test; model/API và tích hợp vẫn chưa nghiệm thu toàn bộ.
 3. `[!]` **(Mục 7.5, 8.5 – Tuyển & Hải)** Chốt cỡ mẫu, threshold và tiêu chí chấp nhận sau khi có dữ liệu.
 4. `[!]` **(GĐ 3, Mục 5.3 – Tuyển/Hải)** Xác nhận provider/model, giới hạn token/usage và ngân sách được duyệt trước thử nghiệm API có phí.
-5. `[!]` **(Mục 9.5 – Phước & Dũng, Hải phối hợp)** Tích hợp output, trạng thái chunk, SQL/checkpoint/phiên bản và kiểm chứng resume không bỏ sót Detection lỗi.
+5. `[!]` **(Mục 9.5 – Phước & Dũng, Hải phối hợp)** Pipeline/validator và resume theo chunk đã có test offline đợt 4. Còn review contract v2, ánh xạ store/processing key và nghiệm thu SQL/upsert/checkpoint Supabase thực.
 
 ### Tuyển – Phụ trách sản phẩm và nghiệp vụ
 

@@ -7,11 +7,12 @@ proves a purchase intent. Business review and confidence calibration remain sepa
 from __future__ import annotations
 
 import hashlib
+import json
 import unicodedata
 from typing import Any
 
 from app.contracts import ProcessedPage
-from app.detection.schema import DetectionOutput
+from app.detection.schema import DetectionEnvelope, DetectionOutputV2, parse_detection_output
 
 
 class DetectionValidationError(ValueError):
@@ -22,23 +23,30 @@ class DetectionValidationError(ValueError):
         super().__init__(code)
 
 
+def compute_chunk_layout_hash(page: ProcessedPage) -> str:
+    """Bind cached work to exact text/offsets, including whitespace and chunk policy effects."""
+    layout = [(c.chunk_index, c.char_start, c.char_end, c.text)
+              for c in sorted(page.chunks, key=lambda c: c.chunk_index)]
+    return hashlib.sha256(json.dumps(layout, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def validate_detection_output(
     payload: dict[str, Any] | str,
     page: ProcessedPage,
     *,
     expected_detection_version: str,
-) -> DetectionOutput:
+) -> DetectionEnvelope:
     """Parse the T02 JSON contract and validate its source and evidence.
 
     Raises pydantic.ValidationError for schema issues, DetectionValidationError
     for grounding issues. No source mutation, quote repair, offset search, network
     request or automatic conversion to a negative signal is performed.
     """
-    output = (
-        DetectionOutput.model_validate_json(payload)
-        if isinstance(payload, str)
-        else DetectionOutput.model_validate(payload)
-    )
+    output = parse_detection_output(payload)
+    if isinstance(output, DetectionOutputV2) and output.chunk_layout_hash != compute_chunk_layout_hash(page):
+        raise DetectionValidationError("chunk_layout_mismatch")
+    if isinstance(output, DetectionOutputV2) and output.processing_key != page.processing_key:
+        raise DetectionValidationError("processing_key_mismatch")
     for field, expected in (
         ("company_id", page.company_id), ("page_id", page.page_id),
         ("source_url", page.canonical_url), ("content_hash", page.content_hash),

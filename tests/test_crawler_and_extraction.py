@@ -318,12 +318,27 @@ class TestPipelineOrchestrator(unittest.TestCase):
         )
 
         def fake_detector(page):
+            quote = next(p for p in page.paragraphs if "đang tìm kiếm đơn vị" in p)
+            start = page.clean_text.index(quote)
             return {
-                "intent": "looking_for_provider",
-                "demand_status": "confirmed",
-                "business_role": "buyer",
-                "qualification": "direct_demand",
-                "chunks_analyzed": len(page.chunks),
+                "schema_version": "detection-output-v1",
+                "detection_version": page.detection_version,
+                "company_id": page.company_id, "page_id": page.page_id,
+                "source_url": page.canonical_url, "content_hash": page.content_hash,
+                "processing_status": "classified", "truncated": page.truncated,
+                "unprocessed_char_count": page.unprocessed_char_count,
+                "chunk_results": [{"chunk_index": c.chunk_index, "processing_status": "classified", "error_code": None}
+                                  for c in page.chunks],
+                "signals": [{
+                    "intent": "looking_for_provider", "demand_status": "unknown",
+                    "business_role": "buyer", "qualification": "direct_demand",
+                    "topics": ["TOP03", "TOP04"], "evidence_text": quote,
+                    "evidence_start": start, "evidence_end": start + len(quote),
+                    "chunk_indexes": [0], "evidence_validated": True,
+                    "classification_source": "rules", "confidence": None,
+                    "confidence_method": "not_calibrated", "review_status": "needs_review",
+                    "review_reasons": ["status_policy_unresolved"], "reason": "Synthetic integration fixture.",
+                }], "errors": [],
             }
 
         orch_v1 = PipelineOrchestrator(
@@ -336,7 +351,7 @@ class TestPipelineOrchestrator(unittest.TestCase):
         self.assertEqual(summary_v1.pages_processed, 1)
         self.assertEqual(pages_v1[0].processing_status, "classified")
         self.assertEqual(pages_v1[0].detection_version, "rules-v1")
-        self.assertEqual(pages_v1[0].detection_output["intent"], "looking_for_provider")
+        self.assertEqual(pages_v1[0].detection_output["signals"][0]["intent"], "looking_for_provider")
         self.assertEqual(pages_v1[0].chunks[0].processing_status, "classified")
 
         # Upgrading detection_version -> forces reprocessing even though content_hash is unchanged!
