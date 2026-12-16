@@ -267,7 +267,7 @@ Ví dụ giải thích:
   - Khi nâng cấp `scoring_version` (điều chỉnh trọng số/ngưỡng T05): có thể chạy re-score trực tiếp từ dữ liệu tín hiệu đã phân loại trong Supabase mà không cần crawl lại website.
 
 **Điểm `[!]` cần team xác nhận trong T05:**
-- `[!]` **(Tuyển, Hải & Dũng):** Thống nhất `freshness_score` chỉ tính một lần tại `scored_at` hay có job định kỳ tính lại `freshness_score` / `total_score` theo tuổi của `published_at` mà không cần crawl lại website.
+- `[x]` **(Tuyển, Hải & Dũng):** Thống nhất `freshness_score` chỉ tính một lần tại `scored_at` hay có job định kỳ tính lại `freshness_score` / `total_score` theo tuổi của `published_at` mà không cần crawl lại website. -> Chốt phương án đầu tiên, tính một lần tại `scored_at`.
 
 ## 9. Kiểm thử và hiệu chỉnh khung chấm điểm
 
@@ -345,7 +345,7 @@ Các nội dung dưới đây là đề xuất ban đầu, cần được nhóm 
 - [x] Bổ sung nhận xét trực tiếp vào tài liệu T05 gốc.
 
 **Điểm `[!]` Phước ghi nhận trong T05 (Mục 8.1) đang chờ chốt:**
-1. `[!]` **(Tuyển, Hải & Dũng)** Xác nhận cơ chế tính lại `freshness_score` theo thời gian (tính cố định tại `scored_at` hay có job re-score định kỳ theo tuổi `published_at`).
+1. `[x]` **(Tuyển, Hải & Dũng)** Xác nhận cơ chế tính lại `freshness_score` theo thời gian (tính cố định tại `scored_at` hay có job re-score định kỳ theo tuổi `published_at`).
 
 ### Hải – Phụ trách AI Detection và Chất lượng dữ liệu
 
