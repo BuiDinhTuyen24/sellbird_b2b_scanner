@@ -150,6 +150,14 @@ Các truy vấn có thể được thiết kế bằng tiếng Việt và tiến
 
 **Người phụ trách chính:** Dũng.
 
+### Đề xuất kỹ thuật Company Discovery (Dũng)
+
+- **Search Provider cho MVP:** Đề xuất dùng **Serper Google Search API** (`google.serper.dev/search`, hỗ trợ `gl=vn`, `hl=vi`/`en`) vì chi phí thấp, có gói free credit ban đầu để test và trả JSON gọn dễ parse. Thiết kế theo dạng `SearchProvider` adapter để sau này có thể đổi provider khác mà không sửa pipeline.
+- **Quản lý truy vấn:** Lưu danh sách query theo ngành/chủ đề trong `config/queries.yml` (có giới hạn `max_results_per_query` và `max_companies_per_run` để kiểm soát chi phí ngay từ tầng discovery).
+- **Tái sử dụng mã nguồn gốc:** Kế thừa cơ chế kiểm soát ngân sách/batch và chuẩn hóa domain từ `upstream/sellbird/collectors/discover.py`, bỏ các phần local-SMB/US-listings không thuộc phạm vi MVP.
+- **Đầu ra chuẩn hóa:** Trả về danh sách `CompanyTarget` khớp với `app/contracts.py` (`company_id`, `company_name`, `normalized_domain`, `official_url`, `verification_status`) kèm metadata nguồn phát hiện (`discovery_query`, `source_url`) để lưu vào bảng `companies`.
+- `[!]` **Xác nhận với Tuyển:** Chốt việc cấp `SERPER_API_KEY` (hoặc provider thay thế) và hạn mức số query/lần chạy thử cho giai đoạn MVP.
+
 ## 3.2. Website Verification – Xác minh website
 
 **Mục tiêu:** Xác định website được tìm thấy có thực sự thuộc về doanh nghiệp hay không.
@@ -191,6 +199,8 @@ Nếu chưa đủ cơ sở xác minh, doanh nghiệp cần được đánh dấu
 - Mở rộng danh sách loại trừ domain bên thứ ba tại Việt Nam (danh bạ doanh nghiệp như `masothue.com`, `hosocongty.vn`, `trangvangvietnam.com`; sàn tuyển dụng `topcv.vn`, `vietnamworks.com`; báo chí; mạng xã hội).
 - Kiểm tra khả năng truy cập thực tế qua `public_http_client()` (`upstream/sellbird/public_http.py`) để xác thực URL/redirect an toàn (chống SSRF) và đối chiếu tên thương hiệu trên trang chủ.
 - Nếu không đạt ngưỡng xác minh hoặc gặp challenge/lỗi truy cập kéo dài, đánh dấu `unverified` thay vì đưa thẳng vào crawler.
+
+**Xác nhận của Dũng:** Thống nhất dùng chung các helper đã bọc sẵn tại `app/crawling/upstream_adapter.py` (`normalize_domain`, `is_third_party_or_junk_domain`, `name_matches_domain`, `public_http_client`) để tránh trùng lặp code giữa Discovery và Crawler. Quy tắc sinh `company_id`: sinh định danh ổn định (UUID hoặc hash cố định theo `normalized_domain`) để đảm bảo idempotency khi chạy lại.
 
 ## 3.3. Website Crawler – Thu thập nội dung website
 
@@ -344,6 +354,7 @@ our employees in AI.
 - **Metadata hỗ trợ (Hải):** Giữ các trường hiện có `section_heading`, `page_type`, `low_context`, `discovered_attachments` bên cạnh các trường trong bảng trên. `page_type` suy từ URL chỉ là gợi ý ngữ cảnh, không phải điều kiện loại trừ; `low_context` yêu cầu kiểm tra thêm thay vì tự động kết luận không có nhu cầu. `section_heading` hiện chỉ là một tiêu đề của trang, chưa phải cấu trúc phân cấp cho từng đoạn.
 - `[!]` **Phước & Hải:** Xác nhận cách chia đoạn và giới hạn nội dung gửi classifier khi triển khai; phải ghi nhận phần nội dung chưa phân tích nếu vượt giới hạn, không xem đó là kết quả âm tính của toàn trang.
 - `[!]` **Xác nhận với Dũng:** Các trường metadata (`canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`) đã khớp với thiết kế bảng `website_pages` trong Supabase chưa?
+  - **Phản hồi Dũng (Đã khớp):** Đồng ý bổ sung đầy đủ các cột `canonical_url`, `content_hash`, `published_at`, `crawl_status`, `crawl_error`, `page_type`, `language`, `low_context` vào bảng `website_pages` trong `sql/001_initial_schema.sql`. Khóa unique là `(company_id, canonical_url)`.
 
 ## 3.5. Demand Detection – Phát hiện nhu cầu đào tạo
 
@@ -547,6 +558,22 @@ Một số nguyên tắc:
 
 **Người phụ trách chính:** Dũng.
 
+### Thiết kế đề xuất Supabase Schema & Idempotency (Dũng)
+
+Triển khai bằng SQL migration chuẩn hóa tại `sql/001_initial_schema.sql` trên một Supabase project riêng biệt (tách hoàn toàn khỏi MCNA Radar Leads):
+
+| Bảng | Khóa chống trùng (Unique) | Các trường chính |
+|---|---|---|
+| `companies` | `normalized_domain` | `company_id`, `company_name`, `normalized_domain`, `official_url`, `verification_status`, `industry`, `discovery_source`, `discovery_query`, `first_discovered_at`, `last_scanned_at` |
+| `website_pages` | `(company_id, canonical_url)` | `page_id`, `company_id`, `url`, `canonical_url`, `title`, `clean_text`, `content_hash`, `page_type`, `language`, `published_at`, `fetched_at`, `http_status`, `crawl_status`, `crawl_error`, `low_context` |
+| `training_signals` | `(company_id, page_id, intent, evidence_hash)` | `signal_id`, `company_id`, `page_id`, `scan_run_id`, `intent`, `topics`, `evidence_quote`, `score`, `confidence`, `signal_status`, `rule_version`, `detected_at` |
+| `scan_runs` | `scan_run_id` | `scan_run_id`, `trigger_type`, `status`, `started_at`, `finished_at`, `companies_attempted`, `companies_succeeded`, `companies_failed`, `pages_crawled`, `pages_processed`, `signals_count`, `usage_metadata` |
+| `scan_run_companies` | `(scan_run_id, company_id)` | `scan_run_id`, `company_id`, `normalized_domain`, `status`, `pages_crawled`, `pages_processed`, `pages_unchanged`, `pages_js_skipped`, `error`, `updated_at` (phục vụ checkpoint/resume cho `CheckpointStore`) |
+
+- **Upsert & Idempotency:** Mọi thao tác ghi đều dùng `ON CONFLICT ... DO UPDATE` để chạy lại không tạo bản ghi trùng và không ghi đè mất `first_discovered_at` hay lịch sử `training_signals`.
+- `[!]` **Xác nhận với Tuyển:** Cấp thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` lưu qua GitHub Secrets, không commit vào repo).
+- `[!]` **Xác nhận với Phước:** Bảng `scan_run_companies` kết hợp `website_pages.content_hash` đáp ứng trực tiếp 4 phương thức của `CheckpointStore` trong `app/pipeline/orchestrator.py`. Nhờ Phước review trước khi chạy migration.
+
 # 4. Luồng dữ liệu tổng thể
 
 Phần này mô tả một ví dụ xuyên suốt để mọi thành viên dễ hình dung cách dữ liệu đi qua hệ thống.
@@ -686,6 +713,7 @@ Không được retry vô hạn vì có thể làm tăng chi phí và gây quá 
   - Doanh nghiệp khóa theo `normalized_domain`.
   - **Bổ sung từ review của Hải:** Trang web khóa theo `(company_id, canonical_url)`; chỉ bỏ qua phân loại lại nếu `content_hash` không đổi, đã có kết quả detection thành công và phiên bản cấu hình phân loại tương ứng không đổi. Lưu trang thành công chưa đồng nghĩa với phân loại thành công.
 - `[!]` **Xác nhận với Dũng:** Thống nhất cấu trúc bảng/cột lưu trạng thái checkpoint (`scan_runs` và trạng thái xử lý theo từng company/page) trong Supabase để Orchestrator đọc/ghi nhất quán.
+  - **Phản hồi Dũng (Đã đề xuất):** Dùng bảng `scan_runs` (tổng hợp lần chạy) + bảng `scan_run_companies` (trạng thái từng company theo `scan_run_id`) + cột `content_hash` trên `website_pages`, khớp 1-1 với `CheckpointStore` (`get_page_content_hash`, `save_processed_page`, `mark_company_status`, `is_company_completed`).
 
 ### Chính sách lỗi và chạy lại Demand Detection đề xuất (Hải)
 
@@ -713,6 +741,13 @@ Hệ thống có thể chạy tự động theo lịch được cấu hình.
 Tuy nhiên, tần suất vận hành production chưa được quyết định. Tần suất sẽ được đánh giá sau MVP và đưa vào đề xuất ngân sách.
 
 Một điểm cần lưu ý: GitHub Actions chỉ cung cấp môi trường thực thi theo từng lần chạy, không phải máy chủ hoạt động liên tục. Vì vậy, dữ liệu và trạng thái cần được lưu ở Supabase để không bị mất khi runner kết thúc.
+
+### Đề xuất kỹ thuật GitHub Actions (Dũng)
+
+- Workflow đặt tại `.github/workflows/sellbird_scan.yml`, hỗ trợ cả `workflow_dispatch` (chạy tay có tham số như `max_companies`, `dry_run`) và `schedule` (cron).
+- Bật `concurrency` (tránh 2 lần chạy đè nhau) và `timeout-minutes` phù hợp (ví dụ 30–45 phút) để không treo runner.
+- Toàn bộ khóa bí mật (`SERPER_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) cấu hình trong GitHub Repository Secrets, không lưu trong repo.
+- Xuất Run Summary (số công ty, số trang, số signal, lỗi, ước tính quota) trực tiếp vào `GITHUB_STEP_SUMMARY` sau mỗi lần chạy.
 
 # 7. Phân chia trách nhiệm theo module
 
@@ -882,14 +917,19 @@ Quy ước trạng thái:
 
 ## 13.2. Dũng – Discovery & Data Infrastructure
 
-- [ ] Review luồng Company Discovery trong kiến trúc.
-- [ ] Xác nhận phương án Search Provider có thể sử dụng.
-- [ ] Xác nhận cách tìm kiếm và xác minh website doanh nghiệp Việt Nam.
-- [ ] Review yêu cầu dữ liệu đầu ra của Company Discovery.
-- [ ] Đề xuất cấu trúc dữ liệu doanh nghiệp cần lưu trong Supabase.
-- [ ] Review phương án lưu trữ và quản lý dữ liệu.
-- [ ] Liệt kê những điểm chưa rõ hoặc chưa khả thi về hạ tầng.
-- [ ] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+- [x] Review luồng Company Discovery trong kiến trúc.
+- [x] Xác nhận phương án Search Provider có thể sử dụng.
+- [x] Xác nhận cách tìm kiếm và xác minh website doanh nghiệp Việt Nam.
+- [x] Review yêu cầu dữ liệu đầu ra của Company Discovery.
+- [x] Đề xuất cấu trúc dữ liệu doanh nghiệp cần lưu trong Supabase.
+- [x] Review phương án lưu trữ và quản lý dữ liệu.
+- [x] Liệt kê những điểm chưa rõ hoặc chưa khả thi về hạ tầng.
+- [x] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
+
+**Các điểm `[!]` Dũng đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
+1. `[!]` **(Mục 3.1)** Xác nhận với Tuyển về việc cấp `SERPER_API_KEY` (hoặc Search Provider thay thế) và hạn mức quota cho giai đoạn chạy thử MVP.
+2. `[!]` **(Mục 3.7)** Xác nhận với Tuyển về thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+3. `[!]` **(Mục 3.7 & 5.2)** Nhờ Phước review thiết kế bảng `website_pages` và `scan_run_companies` phục vụ `CheckpointStore` trước khi chạy migration.
 
 ## 13.3. Phước – Crawler & Pipeline Engineering
 
