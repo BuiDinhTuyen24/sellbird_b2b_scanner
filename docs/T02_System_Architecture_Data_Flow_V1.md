@@ -156,7 +156,7 @@ Các truy vấn có thể được thiết kế bằng tiếng Việt và tiến
 - **Quản lý truy vấn:** Lưu danh sách query theo ngành/chủ đề trong `config/queries.yml` (có giới hạn `max_results_per_query` và `max_companies_per_run` để kiểm soát chi phí ngay từ tầng discovery).
 - **Tái sử dụng mã nguồn gốc:** Kế thừa cơ chế kiểm soát ngân sách/batch và chuẩn hóa domain từ `upstream/sellbird/collectors/discover.py`, bỏ các phần local-SMB/US-listings không thuộc phạm vi MVP.
 - **Đầu ra chuẩn hóa:** Trả về danh sách `CompanyTarget` khớp với `app/contracts.py` (`company_id`, `company_name`, `normalized_domain`, `official_url`, `verification_status`) kèm metadata nguồn phát hiện (`discovery_query`, `source_url`) để lưu vào bảng `companies`.
-- `[!]` **Xác nhận với Tuyển:** Chốt việc cấp `SERPER_API_KEY` (hoặc provider thay thế) và hạn mức số query/lần chạy thử cho giai đoạn MVP.
+- `[x]` **Xác nhận với Tuyển:** Đã cấp SERPER API KEY, lưu ở trong repository secret trong github.
 
 ## 3.2. Website Verification – Xác minh website
 
@@ -275,8 +275,8 @@ Một số nguyên tắc:
 - Định danh crawler: gửi `User-Agent` rõ ràng, minh bạch cho các request thu thập công khai theo quy định an toàn trong `README.md`.
 
 **Điểm kỹ thuật cần team thống nhất:**
-- `[!]` **Website SPA / render hoàn toàn bằng JavaScript (React/Next/Vue):** Đề xuất MVP chỉ dùng HTTP tĩnh (`httpx`) để tối ưu chi phí và thời gian chạy trên GitHub Actions, đồng thời gắn trạng thái `js_rendered_skipped` để đo tỷ lệ hụt dữ liệu ở giai đoạn chạy thử (GĐ 7) trước khi cân nhắc headless browser. Nhờ Tuyển và team xác nhận.
-- `[!]` **Tài liệu PDF/DOCX đính kèm (ví dụ thông báo mời thầu/RFP):** Đề xuất MVP chỉ xử lý trang HTML và lưu lại URL tài liệu đính kèm nếu phát hiện, chưa parse nội dung PDF trong MVP. Nhờ Tuyển và Hải xác nhận.
+- `[x]` **Website SPA / render hoàn toàn bằng JavaScript (React/Next/Vue):** Đề xuất MVP chỉ dùng HTTP tĩnh (`httpx`) để tối ưu chi phí và thời gian chạy trên GitHub Actions, đồng thời gắn trạng thái `js_rendered_skipped` để đo tỷ lệ hụt dữ liệu ở giai đoạn chạy thử (GĐ 7) trước khi cân nhắc headless browser. Nhờ Tuyển và team xác nhận. **Tuyển xác nhận**
+- `[x]` **Tài liệu PDF/DOCX đính kèm (ví dụ thông báo mời thầu/RFP):** Đề xuất MVP chỉ xử lý trang HTML và lưu lại URL tài liệu đính kèm nếu phát hiện, chưa parse nội dung PDF trong MVP. Nhờ Tuyển và Hải xác nhận. **Tuyển xác nhận**
 
 ## 3.4. Content Processing – Làm sạch và chuẩn hóa dữ liệu
 
@@ -571,7 +571,7 @@ Triển khai bằng SQL migration chuẩn hóa tại `sql/001_initial_schema.sql
 | `scan_run_companies` | `(scan_run_id, company_id)` | `scan_run_id`, `company_id`, `normalized_domain`, `status`, `pages_crawled`, `pages_processed`, `pages_unchanged`, `pages_js_skipped`, `error`, `updated_at` (phục vụ checkpoint/resume cho `CheckpointStore`) |
 
 - **Upsert & Idempotency:** Mọi thao tác ghi đều dùng `ON CONFLICT ... DO UPDATE` để chạy lại không tạo bản ghi trùng và không ghi đè mất `first_discovered_at` hay lịch sử `training_signals`.
-- `[!]` **Xác nhận với Tuyển:** Cấp thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` lưu qua GitHub Secrets, không commit vào repo).
+- `[x]` **Xác nhận với Tuyển:** Cấp thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` lưu qua GitHub Secrets, không commit vào repo) - **Đã cấp**
 - `[!]` **Xác nhận với Phước:** Bảng `scan_run_companies` kết hợp `website_pages.content_hash` đáp ứng trực tiếp 4 phương thức của `CheckpointStore` trong `app/pipeline/orchestrator.py`. Nhờ Phước review trước khi chạy migration.
 
 # 4. Luồng dữ liệu tổng thể
@@ -927,8 +927,8 @@ Quy ước trạng thái:
 - [x] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
 
 **Các điểm `[!]` Dũng đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
-1. `[!]` **(Mục 3.1)** Xác nhận với Tuyển về việc cấp `SERPER_API_KEY` (hoặc Search Provider thay thế) và hạn mức quota cho giai đoạn chạy thử MVP.
-2. `[!]` **(Mục 3.7)** Xác nhận với Tuyển về thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+1. `[x]` **(Mục 3.1)** Xác nhận với Tuyển về việc cấp `SERPER_API_KEY` (hoặc Search Provider thay thế) và hạn mức quota cho giai đoạn chạy thử MVP.
+2. `[x]` **(Mục 3.7)** Xác nhận với Tuyển về thông tin Supabase project riêng cho Sellbird (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
 3. `[!]` **(Mục 3.7 & 5.2)** Nhờ Phước review thiết kế bảng `website_pages` và `scan_run_companies` phục vụ `CheckpointStore` trước khi chạy migration.
 
 ## 13.3. Phước – Crawler & Pipeline Engineering
@@ -944,8 +944,8 @@ Quy ước trạng thái:
 - [x] Bổ sung các nội dung cần thiết trực tiếp vào tài liệu T02.
 
 **Các điểm `[!]` Phước đã ghi nhận trong T02 và đang chờ team chốt trước khi sign-off:**
-1. `[!]` **(Mục 3.3)** Xử lý website SPA/JavaScript-rendered trong MVP (đề xuất dùng HTTP tĩnh + gắn cờ `js_rendered_skipped`).
-2. `[!]` **(Mục 3.3)** Xử lý file PDF/DOCX đính kèm như thông báo mời thầu/RFP (đề xuất MVP chưa parse PDF, chỉ lưu URL).
+1. `[x]` **(Mục 3.3)** Xử lý website SPA/JavaScript-rendered trong MVP (đề xuất dùng HTTP tĩnh + gắn cờ `js_rendered_skipped`).
+2. `[x]` **(Mục 3.3)** Xử lý file PDF/DOCX đính kèm như thông báo mời thầu/RFP (đề xuất MVP chưa parse PDF, chỉ lưu URL).
 3. `[!]` **(Mục 3.4)** Hải đã xác nhận dùng `ProcessedPage`, `clean_text` và `paragraphs` hiện có; còn phối hợp Phước chốt chia đoạn/giới hạn đầu vào và Dũng chốt các cột metadata `website_pages`.
 4. `[!]` **(Mục 5.2)** Chốt cấu trúc bảng/cột lưu trạng thái checkpoint trên Supabase với Dũng.
 
@@ -967,7 +967,7 @@ Quy ước trạng thái:
 1. `[!]` **(Mục 3.4 – Phước & Hải)** Chia đoạn, giới hạn nội dung và ghi nhận phần chưa phân tích.
 2. `[!]` **(Mục 3.5 – Hải, Phước & Dũng)** JSON schema, trạng thái xử lý và nơi lưu kết quả review/loại trừ.
 3. `[!]` **(Mục 3.5 – Hải & Tuyển)** Confidence/ngưỡng review, điều kiện dùng kết quả Rules và ngưỡng nghiệm thu chất lượng.
-4. `[!]` **(Mục 3.3, 3.5 – Tuyển & Phước)** Phạm vi HTML tĩnh, PDF/DOCX và JavaScript; Hải đã đồng ý hướng đề xuất, còn chờ quyết định của team.
+4. `[x]` **(Mục 3.3, 3.5 – Tuyển & Phước)** Phạm vi HTML tĩnh, PDF/DOCX và JavaScript; Hải đã đồng ý hướng đề xuất, còn chờ quyết định của team.
 5. `[!]` **(Mục 5.2 – Hải, Phước & Dũng)** Checkpoint detection, lưu kết quả thành công và chạy lại theo phiên bản cấu hình.
 
 ## 13.5. Tuyển – Product/Business Owner (PIC)
