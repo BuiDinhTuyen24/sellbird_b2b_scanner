@@ -329,7 +329,7 @@ Nguyên tắc:
   - Giới hạn `15–20` trang/domain có thể bỏ sót bài viết cũ nằm sâu trong phân trang khi website không có `sitemap.xml`.
 
 **Điểm `[!]` cần team xác nhận trong T03:**
-- `[!]` **(Tuyển & Hải):** Độ dài đề xuất cho `evidence_text` (ví dụ 1–3 câu hoặc 1 đoạn văn kèm tiêu đề mục `section_heading`) để đủ ngữ cảnh kiểm chứng mà không lưu quá dài.
+- `[x]` **(Tuyển & Hải):** Độ dài đề xuất cho `evidence_text` (ví dụ 1–3 câu hoặc 1 đoạn văn kèm tiêu đề mục `section_heading`) để đủ ngữ cảnh kiểm chứng mà không lưu quá dài. **Tuyển xác nhận**
 - `[!]` **(Hải):** Xác nhận có cần Content Processing truyền kèm `section_heading` và danh sách `paragraphs` cùng với `clean_text` để trích xuất `evidence_text` nguyên văn và xử lý trang nhiều tín hiệu không.
 
 # 11. BUSINESS DECISION RULES – QUY TẮC NGHIỆP VỤ
@@ -453,7 +453,7 @@ Quy ước:
 - [x] Bổ sung đề xuất trực tiếp vào T03.
 
 **Các điểm `[!]` Phước ghi nhận trong T03 (Mục 10.1) đang chờ team chốt trước khi sign-off:**
-1. `[!]` **(Tuyển & Hải)** Quy ước độ dài `evidence_text` (1–3 câu hoặc 1 đoạn văn kèm `section_heading`).
+1. `[x]` **(Tuyển & Hải)** Quy ước độ dài `evidence_text` (1–3 câu hoặc 1 đoạn văn kèm `section_heading`). 
 2. `[!]` **(Hải)** Xác nhận cần truyền `section_heading` và `paragraphs` cùng `clean_text` cho trang nhiều tín hiệu.
 
 ## 14.4. Dũng – Discovery & Data Infrastructure
