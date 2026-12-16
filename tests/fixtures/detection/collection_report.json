@@ -1,0 +1,56 @@
+{
+  "collected_at": "2026-12-16T14:54:39.973347+00:00",
+  "attempted": 17,
+  "captured": 12,
+  "failures": [
+    {
+      "sample_id": "h02-001",
+      "url": "https://www.evn.com.vn/d/vi-VN/news/Thu-moi-quan-tam-cung-cap-dich-vu-dao-tao-ve-BI-business-intelligence-60-12-27464",
+      "error_code": "low_context_source"
+    },
+    {
+      "sample_id": "h02-005",
+      "url": "https://kpim.vn/kpim-dong-hanh-cung-bidv-trong-chuong-trinh-dao-tao-power-bi-huong-toi-chuan-hoa-bao-cao-du-lieu-ngan-hang/",
+      "error_code": "page_http_500"
+    },
+    {
+      "sample_id": "h02-008",
+      "url": "https://congdoan.vnpt.vn/Hoat-dong-cong-doan-truc-thuoc/vnpt-bac-ninh-to-chuc-dao-tao-generative-ai-cho-doi-ngu-nhan-vien-kinh-doanh-dia-ban-320701",
+      "error_code": "low_context_source"
+    },
+    {
+      "sample_id": "h02-012",
+      "url": "https://rikkeisoft.com/rikkei-ai/",
+      "error_code": "page_http_403"
+    },
+    {
+      "sample_id": "h02-013",
+      "url": "https://cmcu.edu.vn/chu-trong-dao-tao-ky-nang-ai-cho-toan-the-can-bo-giang-vien-truong-dai-hoc-cmc-hien-thuc-hoa-cam-ket-xay-dung-ai-university/",
+      "error_code": "ConnectError"
+    }
+  ],
+  "annotation_status": "pending_pic_review",
+  "snapshot_scope": "excerpt_only",
+  "excerpt_review": "MISA and Robusta anchors refined to article content; blocked sources were not retried",
+  "category_counts": {
+    "positive": 4,
+    "negative": 5,
+    "ambiguous": 3
+  },
+  "group_counts": {
+    "fpt": 5,
+    "vietcombank": 2,
+    "misa": 3,
+    "pvpower": 1,
+    "robusta": 1
+  },
+  "language_counts": {
+    "vi": 11,
+    "en": 1
+  },
+  "category_definition": {
+    "positive": "Proposed training-related activity, not necessarily current external buyer demand",
+    "negative": "Proposed exclusion from publisher buyer demand",
+    "ambiguous": "Unresolved scope, role or classification; not a gold label"
+  }
+}

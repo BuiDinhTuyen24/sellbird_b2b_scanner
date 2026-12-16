@@ -345,7 +345,7 @@ Phạm vi trách nhiệm:
 | Task | Đầu ra cần có | Trạng thái/phụ thuộc tại lượt review |
 |---|---|---|
 | H01 – Taxonomy chi tiết | Logic Intent/Status/Role/Qualification và topic/negative rules chuyển được thành rule | Đã bổ sung review vào T03/T04; còn ca `[!]` cần Tuyển chốt, chưa nghiệm thu H01 toàn bộ |
-| H02 – Evaluation dataset | Mẫu website công khai có URL, snapshot/hash, nhãn chuẩn, evidence và lý do | Chưa có tập gán nhãn thực tế trong phần cập nhật; cần thu thập và review theo mục 7.5 |
+| H02 – Evaluation dataset | Mẫu website công khai có URL, snapshot/hash, nhãn chuẩn, evidence và lý do | Đã có pilot 12 trích đoạn nguồn thực và nhãn đề xuất, chưa có gold labels; chờ PIC review và bổ sung coverage theo mục 7.5 |
 | H03 – Prompt/schema | Output theo contract T02, xử lý sai schema/refusal và các ca mơ hồ | Đã có schema, prompt theo chunk, parser nhận refusal/response rỗng và kiểm chứng quote; chưa thử model/API thực hoặc tích hợp toàn pipeline |
 | H04 – Classifier API | Adapter provider/model được duyệt, giới hạn đầu vào, usage/cost và lỗi | Chờ phê duyệt provider/model và ngân sách phù hợp; không mặc định bật AI trả phí |
 | H05 – Evidence validator | Quote đúng nguồn/hash/offsets và hỗ trợ kết luận, ca mismatch/thiếu ngữ cảnh | Đã có kiểm tra nguồn/hash/chunk/quote tại `app/detection/validation.py` và test; phần ngữ nghĩa, dữ liệu thực và tích hợp còn tiếp tục |
@@ -357,6 +357,12 @@ Scoring thực thi theo policy T05 do Tuyển chốt; Hải phụ trách chất 
 **Tiến độ kỹ thuật đợt 1 (Hải – 16/12/2026):** Triển khai phần schema H03 và kiểm chứng nguồn/evidence H05 trong `app/detection/`, kiểm thử tại `tests/test_detection_contract.py`. Lệnh `.venv/Scripts/python.exe -m unittest discover -s tests -v` đạt **37/37 tests** (25 test Detection mới và 12 test crawler/pipeline hiện có), không gọi AI/mạng ngoài trong test. Đã kiểm tra sai schema/enum/kiểu dữ liệu, confidence không hợp lệ, trạng thái chunk mâu thuẫn, quote/offset/hash/nguồn sai, nội dung chưa đọc và bảo toàn kết quả tốt khi chunk khác lỗi. Đây là kết quả kiểm thử kỹ thuật bằng dữ liệu synthetic, chưa phải báo cáo chất lượng nghiệp vụ H06 hoặc nghiệm thu H03/H05 toàn bộ.
 
 **Tiến độ kỹ thuật đợt 2 (Hải – 16/12/2026):** Thêm baseline Rules, kiểu ứng viên nội bộ theo chunk và prompt/provider-independent parser tại `app/detection/rules.py`, `candidates.py`, `prompt.py`; không gọi API. `.venv/Scripts/python.exe -m unittest discover -s tests` đạt **66/66 tests**, gồm 29 test Rules/prompt mới và 37 test trước đó. Đã kiểm tra tiếng Việt/Anh, multi-topic, role provider/buyer theo hoạt động, phủ định, bên thứ ba, status/topic còn mở, quote/offsets, refusal, dữ liệu website có chỉ dẫn và giới hạn ký tự. Rules bảo thủ chỉ match mẫu rõ; phần không match giữ review để đo false negative sau này. H02/H06 chưa có dữ liệu thực nghiệm, H04 chưa triển khai; H07 còn tổng hợp kết quả/lý do review và tích hợp callback/checkpoint với Phước/Dũng.
+
+**Tiến độ H02 đợt 3 (Hải – 16/12/2026):** Chọn 17 URL từ domain nhà phát hành để thu thập bằng `scripts/collect_detection_samples.py`; đọc robots, giới hạn tốc độ/dung lượng, không vượt challenge/403 và kiểm tra robots cho redirect. Thu được **12 mẫu nguồn thực** tại `tests/fixtures/detection/website_samples.jsonl`: 4 positive, 5 negative, 3 ambiguous; 11 tiếng Việt và 1 tiếng Anh, thuộc 5 nhóm FPT/Vietcombank/MISA/PV Power/Robusta. Danh sách nguồn/nhãn đề xuất ở `config/detection_sample_sources.json`; 5 nguồn không đạt được ghi riêng trong `tests/fixtures/detection/collection_report.json` (hai trang thiếu nội dung, HTTP 500, HTTP 403 và lỗi kết nối). Không lấy snippet tìm kiếm để thay nguồn không đọc được.
+
+Mỗi mẫu chỉ lưu **trích đoạn tối đa 18 từ**, offsets trên `clean_text` tại lúc đọc, hash trích đoạn, hash/độ dài nội dung nguồn, URL cuối, thời điểm lấy và provenance robots. `snapshot_scope=excerpt_only` không có nghĩa đã lưu toàn trang; `source_content_hash` không thay bản nội dung toàn trang đã lưu để kiểm chứng offline. Không lưu HTML/toàn bài hoặc contact cá nhân. `app/detection/dataset.py` kiểm tra cấu trúc/provenance, không xác nhận nhãn nghiệp vụ. Toàn bộ mẫu để `annotation_status=pending_pic_review`, `split=unassigned`; positive là đề xuất hoạt động liên quan đào tạo, không mặc định nhu cầu mua hiện tại.
+
+**Kết quả kiểm thử đợt 3:** `.venv/Scripts/python.exe -m unittest discover -s tests` đạt **83/83 tests**, gồm 17 test H02 mới về hash/offsets, domain, trạng thái annotation, excerpt, robots/redirect/403 và tính nhất quán giữa manifest/mẫu/log. Test không gọi mạng; đợt thu thập nguồn thực là thao tác riêng có ghi thời điểm. Chưa có phép đo accuracy/precision/recall trên các nhãn đề xuất này.
 
 ### 5.4. Tuyển – Phụ trách sản phẩm và nghiệp vụ
 
@@ -457,7 +463,9 @@ Cần có dữ liệu đại diện cho các trường hợp:
 | Persistence | Lưu kết quả hợp lệ, lỗi/review/loại trừ và phiên bản đúng chỗ; retry/upsert không tạo tín hiệu trùng, không báo thành công khi chưa lưu được |
 
 - **Báo cáo:** Precision/recall/F1 và lỗi theo intent/role/status/qualification; topic micro/macro F1 và exact match; quote validation, schema error và review rate. Tách độ chính xác phân loại, độ đúng số học của scoring và đánh giá ưu tiên nghiệp vụ của Tuyển. Mỗi chỉ số phải nêu tập đo, cỡ mẫu và nhóm không đủ dữ liệu.
-- `[!]` **Hải & Tuyển:** Chốt cỡ mẫu/độ bao phủ tối thiểu, tiêu chí gán nhãn và ngưỡng chấp nhận sau vòng thử nghiệm đầu. Chưa có dataset hoặc kết quả đo trong lượt review T06 này; các bảng trên là kế hoạch kiểm thử.
+- `[!]` **Hải & Tuyển:** Chốt cỡ mẫu/độ bao phủ tối thiểu, tiêu chí gán nhãn và ngưỡng chấp nhận sau vòng thử nghiệm đầu. Đã có pilot H02 tại mục 5.3, còn nhãn chờ PIC review; chưa có báo cáo đo chất lượng bằng gold labels.
+- **Review pilot H02:** Tuyển kiểm tra `proposed_labels`, `annotation_reason`, `review_reasons` với URL nguồn; trường `null` giữ ca chưa quyết, không ép vào một enum để đủ dữ liệu. Bản Việt/Anh cùng sự kiện FPT và các trang cùng nhóm doanh nghiệp không được chia sang các tập độc lập khác nhau khi xây holdout.
+- `[!]` **Hải – bổ sung coverage H02:** Pilot có đề xuất nhãn TOP01/02/03/04, gồm đào tạo nội bộ, quảng bá khóa học/sản phẩm, tuyển dụng thông thường và một yêu cầu hệ thống có hạng mục đào tạo BI trong quá khứ. Chưa có coverage TOP05/06/07 hoặc bằng chứng external demand hiện tại được review; các nhãn topic/chủ thể còn cần PIC kiểm tra. Một mẫu tuyển trainer/hướng dẫn phần mềm MISA giữ ambiguous với topic chưa rõ. Tiếp tục tìm nguồn phù hợp, không thay mẫu thiếu bằng synthetic hoặc dữ liệu từ mạng xã hội; excerpt ngắn có thể thiếu ngữ cảnh, cần người review mở nguồn. Không coi 12 mẫu là dataset đủ nghiệm thu.
 
 ## 8. Điều kiện nghiệm thu MVP
 
@@ -695,7 +703,7 @@ Mỗi phương án cần có:
 **Các điểm `[!]` Hải ghi nhận trong T06:**
 
 1. `[!]` **(GĐ 3 – Tuyển & Hải)** Chốt các ranh giới nhãn/topic và scoring còn mở tại T03–T05 trước khi dùng các ca đó làm rule/nhãn chuẩn production.
-2. `[!]` **(Mục 5.3, 7.5 – Hải)** Tiếp tục H02/H06 và đánh giá ngữ nghĩa/độ bao phủ. Schema/validator đã có ở đợt 1, baseline Rules và prompt/parser theo chunk ở đợt 2; còn dữ liệu thực, thử provider/model sau phê duyệt và tích hợp, chưa nghiệm thu toàn bộ.
+2. `[!]` **(Mục 5.3, 7.5 – Hải & Tuyển)** Pilot H02 đã có 12 trích đoạn nguồn thực/nhãn đề xuất ở đợt 3; cần PIC review, bổ sung coverage và tạo tập đánh giá độc lập trước H06. Schema/validator và Rules/prompt đã có module/test; model/API và tích hợp vẫn chưa nghiệm thu toàn bộ.
 3. `[!]` **(Mục 7.5, 8.5 – Tuyển & Hải)** Chốt cỡ mẫu, threshold và tiêu chí chấp nhận sau khi có dữ liệu.
 4. `[!]` **(GĐ 3, Mục 5.3 – Tuyển/Hải)** Xác nhận provider/model, giới hạn token/usage và ngân sách được duyệt trước thử nghiệm API có phí.
 5. `[!]` **(Mục 9.5 – Phước & Dũng, Hải phối hợp)** Tích hợp output, trạng thái chunk, SQL/checkpoint/phiên bản và kiểm chứng resume không bỏ sót Detection lỗi.

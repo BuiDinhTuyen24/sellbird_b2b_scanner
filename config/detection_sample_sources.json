@@ -1,0 +1,420 @@
+[
+  {
+    "sample_id": "h02-001",
+    "company_name": "EVN",
+    "group_id": "evn",
+    "official_domain": "evn.com.vn",
+    "url": "https://www.evn.com.vn/d/vi-VN/news/Thu-moi-quan-tam-cung-cap-dich-vu-dao-tao-ve-BI-business-intelligence-60-12-27464",
+    "anchor": "cung cấp dịch vụ đào tạo",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "looking_for_provider",
+      "demand_status": null,
+      "business_role": "buyer",
+      "qualification": "direct_demand",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Thu moi chao gia dao tao BI cua EVN; can review status va ngu canh lich su, khong coi la nhu cau con hieu luc.",
+    "review_reasons": [
+      "historical_request",
+      "status_policy_unresolved",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-002",
+    "company_name": "FPT",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://fpt.com/vi/tin-tuc/fpt-dao-tao-ai-tren-toan-tap-doan",
+    "anchor": "CBNV FPT tham gia",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "internal_training",
+      "demand_status": null,
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Dao tao AI cho nhan su noi bo; khong suy ra tim nha cung cap ben ngoai. Bai lich su can review status.",
+    "review_reasons": [
+      "historical_activity",
+      "training_phase_requires_review",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-003",
+    "company_name": "FPT",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://fpt.com/en/news/fpt-implements-ai-training-for-the-first-time-across-the-corporation",
+    "anchor": "FPT employees are",
+    "category": "positive",
+    "language": "en",
+    "proposed_labels": {
+      "intent": "internal_training",
+      "demand_status": null,
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Ban tieng Anh ve dao tao AI noi bo FPT; cung nhom voi h02-002, khong duoc tach sang holdout khac.",
+    "review_reasons": [
+      "same_event_translation",
+      "historical_activity",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-004",
+    "company_name": "FPT",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://fpt.com/vi/tin-tuc/fpt-dong-hanh-cung-doanh-nghiep-ung-dung-ai-kien-tao-dot-pha-trong-quan-tri-nhan-su",
+    "anchor": "FPT AI Mentor",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "FPT gioi thieu giai phap AI cho khach hang; khong gan nhu cau mua cho FPT chi vi noi dung co dao tao.",
+    "review_reasons": [
+      "provider_product_context",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-005",
+    "company_name": "KPIM",
+    "group_id": "kpim",
+    "official_domain": "kpim.vn",
+    "url": "https://kpim.vn/kpim-dong-hanh-cung-bidv-trong-chuong-trinh-dao-tao-power-bi-huong-toi-chuan-hoa-bao-cao-du-lieu-ngan-hang/",
+    "anchor": "KPIM đã phối hợp",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Trang cua nha cung cap KPIM ke ve dao tao BIDV; publisher la KPIM, khong doi company thanh BIDV de tao buyer lead.",
+    "review_reasons": [
+      "provider_customer_story",
+      "publisher_attribution",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-006",
+    "company_name": "FPT FSB",
+    "group_id": "fpt",
+    "official_domain": "fsb.edu.vn",
+    "url": "https://fpub.fsb.edu.vn/ai-in-hrm/",
+    "anchor": "AI-Powered HRM",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Trang gioi thieu chuong trinh AI cua FSB, khong phai FSB tim mua dich vu dao tao.",
+    "review_reasons": [
+      "provider_course_promotion",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-007",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2025/11/12/20251004_BGL_TNAT_VCB-Bac-Gia-Lai-trang-bi-kien-thuc-vung-chac",
+    "anchor": "chương trình đào tạo nội bộ",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "internal_training",
+      "demand_status": "completed",
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Su kien dao tao AI noi bo trong qua khu; khong suy ra tim provider moi. Nhan can PIC kiem tra tu ngu canh bai.",
+    "review_reasons": [
+      "historical_activity",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-008",
+    "company_name": "VNPT",
+    "group_id": "vnpt",
+    "official_domain": "vnpt.vn",
+    "url": "https://congdoan.vnpt.vn/Hoat-dong-cong-doan-truc-thuoc/vnpt-bac-ninh-to-chuc-dao-tao-generative-ai-cho-doi-ngu-nhan-vien-kinh-doanh-dia-ban-320701",
+    "anchor": "Generative AI",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "internal_training",
+      "demand_status": null,
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Dao tao GenAI cho nhan vien kinh doanh VNPT; can review giai doan va nguyen van evidence.",
+    "review_reasons": [
+      "training_phase_requires_review",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-009",
+    "company_name": "FPT",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://fpt.com/vi/tin-tuc/fpt-tang-5-bac-trong-fortune-southeast-asia-500-tiep-tuc-giu-vi-the-doanh-nghiep-dich-vu-cntt-lon-nhat-dong-nam-a",
+    "anchor": "nhà máy AI",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Thong tin ha tang AI, chua chung minh dao tao; ranh gioi technology adoption va promotion/exclusion con can PIC chot.",
+    "review_reasons": [
+      "technology_adoption_policy_unresolved",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-010",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/12/10/20261210_TSC_TDT_TMA_HoithaoGiatangNanglucSo",
+    "anchor": "ứng dụng AI",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "workshop_event",
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Hoi thao nang luc so co noi dung AI; role/audience va qualification can review, khong mac dinh buyer/direct.",
+    "review_reasons": [
+      "workshop_qualification_policy_unresolved",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-011",
+    "company_name": "MISA",
+    "group_id": "misa",
+    "official_domain": "misa.vn",
+    "url": "https://www.misa.vn/tuyen-dung/6111/nhan-vien-dao-tao-huong-dan-phan-mem-misa/",
+    "anchor": "Công việc của Nhân Viên Đào tạo",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "hiring_trainer_expert",
+      "demand_status": null,
+      "business_role": "employer",
+      "qualification": null,
+      "topics": []
+    },
+    "annotation_reason": "Tuyển nhân sự hướng dẫn phần mềm; chưa rõ phạm vi topic và qualification theo T03/T04.",
+    "review_reasons": [
+      "trainer_qualification_unresolved",
+      "topic_scope_requires_review",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-012",
+    "company_name": "Rikkeisoft",
+    "group_id": "rikkeisoft",
+    "official_domain": "rikkeisoft.com",
+    "url": "https://rikkeisoft.com/rikkei-ai/",
+    "anchor": "AI Model Training",
+    "category": "negative",
+    "language": "en",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Dịch vụ huấn luyện mô hình AI của nhà cung cấp; không chứng minh đào tạo con người hoặc nhu cầu mua.",
+    "review_reasons": [
+      "model_training_not_human_training",
+      "provider_service_promotion",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-013",
+    "company_name": "CMC University",
+    "group_id": "cmc",
+    "official_domain": "cmcu.edu.vn",
+    "url": "https://cmcu.edu.vn/chu-trong-dao-tao-ky-nang-ai-cho-toan-the-can-bo-giang-vien-truong-dai-hoc-cmc-hien-thuc-hoa-cam-ket-xay-dung-ai-university/",
+    "anchor": "chương trình đào tạo nội bộ",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "internal_training",
+      "demand_status": null,
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Hoạt động đào tạo AI nội bộ cho cán bộ; cần xác nhận phạm vi tổ chức và giai đoạn, không suy ra thuê bên ngoài.",
+    "review_reasons": [
+      "organization_scope_requires_review",
+      "historical_activity",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-014",
+    "company_name": "MISA",
+    "group_id": "misa",
+    "official_domain": "misa.vn",
+    "url": "https://helpamis.misa.vn/agentwork/knowledge-base/tao-nhan-vien-ai-phuc-vu-noi-bo/",
+    "anchor": "Nhân viên AI phục vụ nội bộ",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Hướng dẫn tạo nhân viên AI của sản phẩm; không đồng nghĩa đào tạo nhân viên con người.",
+    "review_reasons": [
+      "ai_agent_not_employee_training",
+      "provider_product_documentation",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-015",
+    "company_name": "PV Power",
+    "group_id": "pvpower",
+    "official_domain": "pvpower.vn",
+    "url": "https://pvpower.vn/vi/post/thong-bao-nhu-cau-trien-khai-he-thong-tich-hop-du-lieu-va-bao-cao-quan-tri-van-hanh--bao-duong-sua-chua-nha-may-dien-pv-power-5797.htm",
+    "anchor": "Đào tạo phân tích dữ liệu",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "looking_for_provider",
+      "demand_status": null,
+      "business_role": "buyer",
+      "qualification": "direct_demand",
+      "topics": [
+        "TOP01",
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Thông báo nhu cầu hệ thống có hạng mục đào tạo phân tích dữ liệu/Power BI; nguồn lịch sử, không coi là yêu cầu đang mở.",
+    "review_reasons": [
+      "historical_request",
+      "bundled_training_scope_requires_review",
+      "status_policy_unresolved",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-016",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://robusta.vn/vi/chuong-trinh-dao-tao/co-so-du-lieu/sql-db-co-ban-nosql/sql-for-beginners-learn-sql-using-mysql-and-database-design",
+    "anchor": "truy vấn SQL",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "annotation_reason": "Trang giới thiệu khóa SQL của nhà cung cấp Robusta, không phải nhu cầu mua của publisher.",
+    "review_reasons": [
+      "provider_course_promotion",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-017",
+    "company_name": "MISA",
+    "group_id": "misa",
+    "official_domain": "misa.vn",
+    "url": "https://www.misa.vn/tuyen-dung/6104/data-engineer-customer-data-analytics/",
+    "anchor": "SQL",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "unknown",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "annotation_reason": "Yêu cầu SQL trong tuyển dụng kỹ sư dữ liệu; không tự suy ra nhu cầu đào tạo hoặc gán mọi topic theo chức danh.",
+    "review_reasons": [
+      "job_skill_not_training_demand",
+      "topic_scope_requires_review",
+      "excerpt_context_requires_pic_review"
+    ]
+  }
+]
