@@ -59,6 +59,8 @@ Các chức năng sau chưa được triển khai trong phạm vi MVP:
 
 Các hạng mục này chỉ được xem xét sau khi MVP chứng minh được khả năng phát hiện nhu cầu đào tạo có chất lượng.
 
+**Các quyết định đã chốt tại T02 (Tuyển):** Search dùng Serper API qua adapter; Supabase project riêng trên Free Plan; crawler xử lý HTML tĩnh, trang cần JavaScript rendering bỏ qua với `js_rendered_skipped`; PDF/DOCX chỉ lưu URL và metadata. Tuyển đã xác nhận tạo GitHub Secrets cho Serper/Supabase; việc có secrets không thay thế kiểm thử kết nối, persistence hoặc workflow.
+
 ## 3. Nguyên tắc triển khai
 
 1. **Triển khai theo từng giai đoạn:** Không xây dựng toàn bộ hệ thống cùng lúc khi các thành phần nền tảng chưa ổn định.
@@ -178,6 +180,16 @@ Công việc:
 - Bằng chứng và đường dẫn nguồn.
 
 **Điều kiện hoàn thành:** Hệ thống phân biệt được nhu cầu đào tạo bên ngoài, nhu cầu nội bộ, tín hiệu gián tiếp và nội dung không liên quan.
+
+**Trình tự triển khai Detection đề xuất (Hải):**
+
+1. Khóa baseline nhãn và các ca đã rõ tại T03/T04, ghi riêng các ca `[!]` chờ Tuyển chốt; chuẩn bị mẫu nguồn và nhãn review H02.
+2. Xây baseline Rules, validator cho JSON theo T02, kiểm chứng evidence/offsets và kết quả theo chunk. Dùng `ProcessedPage.chunks` hiện có với baseline 4.000 ký tự × 10 chunks; không tự biến phần chưa đọc thành negative.
+3. Tích hợp `detection_output`, `processing_status`, `demand_status`, phiên bản và cổng review; kiểm thử trước bằng fixture/callback giả lập, không cần gọi AI trả phí để chứng minh contract hoạt động.
+4. Nếu model/provider và ngân sách được phê duyệt, thử Hybrid trên cùng tập đánh giá độc lập; kiểm tra giới hạn token/usage thay vì coi giới hạn ký tự là token budget.
+5. Báo cáo lỗi từng chiều nhãn, topic, evidence và confidence; Tuyển review dữ liệu thực nghiệm rồi chốt threshold/tiêu chí nghiệm thu trước khi phát hành tự động các kết quả đủ điều kiện.
+
+**Phụ thuộc:** Có thể chuẩn bị Rules, validator và mẫu theo phần đã rõ trong khi PIC xử lý các ca mở. Các ca chưa chốt không dùng làm nhãn chuẩn hoặc rule production; chưa đánh dấu giai đoạn hoàn thành chỉ vì đã có contract trong T02.
 
 ### Giai đoạn 4 – Scoring và Deduplication
 
@@ -328,6 +340,20 @@ Phạm vi trách nhiệm:
 
 **Đầu ra chịu trách nhiệm:** Demand Detection, Classification, Scoring và Data Quality.
 
+**Đối chiếu H01–H07 và đầu ra cần kiểm chứng (Hải):**
+
+| Task | Đầu ra cần có | Trạng thái/phụ thuộc tại lượt review |
+|---|---|---|
+| H01 – Taxonomy chi tiết | Logic Intent/Status/Role/Qualification và topic/negative rules chuyển được thành rule | Đã bổ sung review vào T03/T04; còn ca `[!]` cần Tuyển chốt, chưa nghiệm thu H01 toàn bộ |
+| H02 – Evaluation dataset | Mẫu website công khai có URL, snapshot/hash, nhãn chuẩn, evidence và lý do | Chưa có tập gán nhãn thực tế trong phần cập nhật; cần thu thập và review theo mục 7.5 |
+| H03 – Prompt/schema | Output theo contract T02, xử lý sai schema/refusal và các ca mơ hồ | Đã có contract thiết kế; chưa có prompt/model và validator chạy thực tế được nghiệm thu |
+| H04 – Classifier API | Adapter provider/model được duyệt, giới hạn đầu vào, usage/cost và lỗi | Chờ phê duyệt provider/model và ngân sách phù hợp; không mặc định bật AI trả phí |
+| H05 – Evidence validator | Quote đúng nguồn/hash/offsets và hỗ trợ kết luận, ca mismatch/thiếu ngữ cảnh | Quy tắc đã bổ sung T02/T03; chưa có module validator và báo cáo kiểm thử Detection |
+| H06 – Quality report | So sánh Rules/Hybrid, false positive/negative, đề xuất threshold có dữ liệu | Chưa có báo cáo đo; phụ thuộc H02, baseline chạy được và PIC review |
+| H07 – Integration | Contract/sample JSON, ca kiểm thử Classification → Scoring → Persistence | Thiết kế tại T02/T05; chờ Phước/Dũng tích hợp validator, checkpoint và schema |
+
+Scoring thực thi theo policy T05 do Tuyển chốt; Hải phụ trách chất lượng đầu vào/logic và phối hợp Phước tích hợp, Dũng lưu trữ. Không chuyển quyền quyết định trọng số/ngưỡng sang classifier.
+
 ### 5.4. Tuyển – Phụ trách sản phẩm và nghiệp vụ
 
 Phạm vi trách nhiệm:
@@ -408,6 +434,27 @@ Cần có dữ liệu đại diện cho các trường hợp:
 - Giới hạn số trang và tốc độ truy cập.
 - Không thu thập thông tin cá nhân không cần thiết.
 
+### 7.5. Tập đánh giá và kiểm thử Detection/Scoring (Hải)
+
+- **Dữ liệu nguồn:** H02 lưu URL website chính thức, company/page ID, snapshot `clean_text`, hash, ngày thu thập/ngày đăng nếu có, ngôn ngữ và phạm vi nội dung đã đọc. Nhãn chuẩn gồm intent, demand_status, role, qualification, tập topics, quote/offsets và lý do; giữ riêng metadata nguồn thiếu/lỗi.
+- **Độ bao phủ:** Có positive/negative/ambiguous tiếng Việt/Anh, sáu intent, TOP01–TOP07 khi có mẫu phù hợp, multi-topic, buyer/provider, tuyển dụng, hoạt động cũ, ngày thiếu/sai và trang thiếu ngữ cảnh. Nếu nhóm nào chưa có mẫu thì báo cáo thiếu coverage, không tuyên bố đạt cho nhóm đó.
+- **Gán nhãn:** Hải chuẩn bị nhãn/lý do, Tuyển review ngữ nghĩa và giải quyết bất đồng. Ca chưa chốt tại T03–T05 giữ ambiguous, không ép thành ground truth; thống kê riêng số mẫu chưa thể đánh giá.
+- **Tách tập:** Giữ tập phát triển và tập đánh giá độc lập, tránh cùng trang/company/sự kiện lộ ở cả hai tập; ghi phiên bản tập dữ liệu, taxonomy, rules, prompt/model, chunk và scoring. Không dùng tập đánh giá để vừa chỉnh rule vừa báo cáo kết quả cuối mà không có tập kiểm tra độc lập.
+- **Fixture và dữ liệu thực:** Fixture/synthetic dùng kiểm tra lỗi kỹ thuật và contract; mẫu website có nguồn dùng đánh giá nghiệp vụ. Báo cáo tách hai loại, không tính ví dụ minh họa trong T02–T05 thành doanh nghiệp được phát hiện thực tế.
+
+| Nhóm kiểm thử | Điều kiện cần chứng minh |
+|---|---|
+| Nhãn và schema | Sáu intent/enum T03 hợp lệ; `processing_status` không lẫn `demand_status`; JSON rỗng/sai kiểu/enum lạ/refusal không thành kết quả thành công |
+| Evidence | Quote đúng chuỗi và offsets của bản nguồn/hash; giữ chủ thể, phủ định và thời gian; không tạo timeline/budget/contact |
+| Topic/negative rules | Multi-topic không nhân lead; provider/tuyển dụng/keyword-only không biến thành buyer demand; kiểm tra cả mẫu bị Rules lọc mất |
+| Chunk/giới hạn | Lỗi hoặc chưa đọc hết giữ trạng thái từng chunk và review; không coi `partial_truncated` hoặc trang JS/PDF chưa đọc là âm tính toàn trang |
+| Resume/reprocessing | Detector lỗi, lưu kết quả lỗi, job ngắt và đổi taxonomy/rules đều chạy lại đúng phần; không bỏ qua chỉ vì hash giữ nguyên hoặc company bị đánh dấu hoàn tất |
+| Scoring | Tổng/điểm thành phần đúng T05, không cộng lặp topic, missing không bị giả thành dữ liệu đầy đủ; ngưỡng/freshness theo policy được chốt |
+| Persistence | Lưu kết quả hợp lệ, lỗi/review/loại trừ và phiên bản đúng chỗ; retry/upsert không tạo tín hiệu trùng, không báo thành công khi chưa lưu được |
+
+- **Báo cáo:** Precision/recall/F1 và lỗi theo intent/role/status/qualification; topic micro/macro F1 và exact match; quote validation, schema error và review rate. Tách độ chính xác phân loại, độ đúng số học của scoring và đánh giá ưu tiên nghiệp vụ của Tuyển. Mỗi chỉ số phải nêu tập đo, cỡ mẫu và nhóm không đủ dữ liệu.
+- `[!]` **Hải & Tuyển:** Chốt cỡ mẫu/độ bao phủ tối thiểu, tiêu chí gán nhãn và ngưỡng chấp nhận sau vòng thử nghiệm đầu. Chưa có dataset hoặc kết quả đo trong lượt review T06 này; các bảng trên là kế hoạch kiểm thử.
+
 ## 8. Điều kiện nghiệm thu MVP
 
 MVP chỉ được xem là hoàn thành khi đáp ứng các điều kiện sau:
@@ -453,6 +500,17 @@ MVP chỉ được xem là hoàn thành khi đáp ứng các điều kiện sau:
 - [ ] Phước xác nhận độ ổn định của crawler và pipeline.
 - [ ] Dũng xác nhận khả năng lưu trữ và truy xuất dữ liệu.
 - [ ] Nhóm thống nhất kết quả chạy thử.
+
+### 8.5. Bằng chứng nghiệm thu phần Detection và Data Quality (Hải)
+
+- [ ] Có kết quả chạy baseline Rules và validator theo JSON contract T02; Hybrid nếu dùng có provider/model được duyệt và log usage.
+- [ ] Có tập đánh giá nguồn thực được review, phiên bản tập và nhãn giải quyết bất đồng; báo cáo tách khỏi fixture/synthetic.
+- [ ] Có báo cáo H06 ghi rõ lỗi, cỡ mẫu, coverage, threshold đề xuất và giới hạn; Tuyển xác nhận ngưỡng và điều kiện phát hành kết quả.
+- [ ] Các ca chặn như evidence bịa/sai, provider thành buyer và lỗi Detection bị bỏ qua khi resume đã được xử lý hoặc PIC quyết định rõ điều kiện nghiệm thu.
+- [ ] Có kết quả tích hợp với Phước/Dũng cho lỗi từng chunk, lưu Supabase, rerun và đổi `detection_version` mà không nhân bản signal.
+- [ ] Có giải thích điểm và snapshot đầu vào theo T05; không dùng điểm cao thay cho bằng chứng nhu cầu hoặc quy trình review.
+
+Các checkbox nghiệm thu giữ trống đến khi có bằng chứng thực hiện. Việc Hải hoàn thành checklist review tài liệu tại mục 12 không thay thế các điều kiện này.
 
 ## 9. Kế hoạch vận hành sau khi hoàn thành MVP
 
@@ -517,8 +575,27 @@ Các chỉ số cần theo dõi:
   - Các điều kiện chức năng và vận hành đều khả thi theo kiến trúc T02; cần phối hợp Dũng hoàn tất schema checkpoint và cấu hình GitHub Actions Secrets trước GĐ 5.
 
 **Điểm `[!]` cần team xác nhận trong T06:**
-- `[!]` **(Tuyển & Dũng):** Chốt quy mô batch mục tiêu cho mỗi lần chạy GitHub Actions trong MVP (đề xuất 30–50 doanh nghiệp/batch với `MAX_PAGES_PER_DOMAIN = 15–20`) và mốc cấu hình Supabase + GitHub Actions Secrets.
+- `[!]` **(Tuyển & Dũng):** Chốt quy mô batch mục tiêu cho mỗi lần chạy GitHub Actions trong MVP (đề xuất 30–50 doanh nghiệp/batch với `MAX_PAGES_PER_DOMAIN = 15–20`) và mốc kiểm thử kết nối Supabase/workflow. **Cập nhật quyết định:** Tuyển đã xác nhận tạo GitHub Secrets; batch, kết nối và chạy end-to-end vẫn cần bằng chứng kiểm thử riêng.
 - `[!]` **(Tuyển):** Đồng bộ `README.md` mục 6 (đang ghi Railway) với `T01`/`T02`/`T06` (MVP dùng GitHub Actions + Supabase Free; Railway là phương án mở rộng sau MVP).
+
+### 9.5. Theo dõi chất lượng và xử lý sự cố Detection (Hải)
+
+| Chỉ số | Cách đếm/ý nghĩa đề xuất |
+|---|---|
+| Detection hoàn tất | Số trang `classified` trên số trang đủ điều kiện được đưa vào Detection; trang fail/partial/pending báo riêng, không tính là thành công |
+| Schema/evidence error rate | Số output lỗi schema hoặc evidence trên số output đã kiểm tra tương ứng; không gộp timeout/chunk chưa gọi vào mẫu số này |
+| Review rate | Số ứng viên `needs_review` trên số ứng viên đã có kết quả; không cộng chunk chưa xử lý thành ứng viên giả |
+| Coverage bị hụt | Số trang truncated và ký tự chưa đọc, chunk failed/pending; JS bỏ qua và URL PDF/DOCX chưa parse báo riêng, không gọi là false negative đã biết |
+| Chất lượng nhãn/topic | Precision/recall/F1 trên mẫu có nhãn chuẩn độc lập; số tín hiệu phát hiện trong run không thay thế phép đo chất lượng |
+| Tín hiệu mới/trùng | Đếm theo tín hiệu đã lưu/upsert thành công sau dedup; số topic/chunk/lần quan sát không làm tăng số signal duy nhất |
+| Usage | Số request, retry, input/output tokens khi provider trả được và chi phí có căn cứ theo model/cấu hình; thiếu usage ghi không xác định, không tự coi bằng 0 |
+
+- **Phạm vi đếm:** Mỗi báo cáo ghi `scan_run_id`, đơn vị trang/chunk/signal, phiên bản Detection/Scoring, mẫu số và các phần bị loại khỏi mẫu số. Mẫu số bằng 0 ghi không xác định thay vì tỷ lệ 0%; Dũng/Phước phối hợp bảo đảm log đủ dữ liệu để tính.
+- **Lỗi AI/validator:** Retry lỗi tạm thời có giới hạn theo T02; refusal/schema/quote lỗi ghi reason và giữ review/chạy lại. Rules fallback nếu có phải ghi nguồn phân loại và qua validator; không tự sinh signal hoặc gán `not_training_demand` vì AI lỗi.
+- **Lỗi pipeline/lưu trữ:** Không coi detection/company hoàn tất khi kết quả chưa lưu thành công, còn chunk lỗi hoặc phiên bản thay đổi. T02 đã ghi vấn đề skip theo hash/version trong orchestrator hiện tại; Phước/Dũng cần kiểm chứng sửa lỗi trước khi nghiệm thu resume bền vững.
+- **Phân loại sai:** Lưu ID nguồn, evidence, output, nhãn reviewer và reason; đánh giá nguyên nhân do nguồn/chunk/rule/model hay policy. Chỉ đưa mẫu vào tập phát triển để sửa lỗi khi vẫn giữ tập đánh giá độc lập; thay đổi rule/topic ảnh hưởng nhãn phải đổi `detection_version`.
+- **Re-score:** Freshness tính một lần tại `scored_at` theo quyết định T05; rerun không tự làm mới điểm. Khi thay policy/đầu vào, re-score có chủ đích cần giữ lịch sử và không thay bản chất nhãn.
+- `[!]` **Phước & Dũng, Hải phối hợp:** Hoàn thiện validator integration, trạng thái chunk, lưu phiên bản và checkpoint Supabase theo T02/T05; SQL còn thiếu trường/trạng thái Detection. Bộ đếm ở trên là yêu cầu theo dõi, chưa xác nhận đã được triển khai.
 
 ## 10. Chi phí và phương án mở rộng
 
@@ -597,17 +674,27 @@ Mỗi phương án cần có:
 - [x] Bổ sung nhận xét trực tiếp vào T06 gốc.
 
 **Các điểm `[!]` Phước ghi nhận trong T06 (Mục 9.4) đang chờ chốt:**
-1. `[!]` **(Tuyển & Dũng)** Chốt quy mô batch cho mỗi lần chạy GitHub Actions trong MVP (đề xuất 30–50 doanh nghiệp/batch) và mốc cấu hình Supabase + Secrets.
+1. `[!]` **(Tuyển & Dũng)** Chốt quy mô batch cho mỗi lần chạy GitHub Actions trong MVP (đề xuất 30–50 doanh nghiệp/batch) và mốc kiểm thử Supabase/workflow. Tuyển đã xác nhận tạo GitHub Secrets; chưa thay cho kết quả chạy kết nối thực tế.
 2. `[!]` **(Tuyển)** Đồng bộ `README.md` mục 6 (Railway vs GitHub Actions + Supabase Free) cho khớp với `T06`.
 
 ### Hải – Phụ trách AI Detection và Chất lượng dữ liệu
 
-- [ ] Rà soát kế hoạch triển khai Demand Detection và Classification.
-- [ ] Xác nhận các bước kiểm thử taxonomy và scoring.
-- [ ] Rà soát tập dữ liệu đánh giá và các chỉ số chất lượng.
-- [ ] Đề xuất cách kiểm tra false positive và false negative.
-- [ ] Rà soát điều kiện nghiệm thu nghiệp vụ.
-- [ ] Bổ sung nhận xét trực tiếp vào T06 gốc.
+- [x] Rà soát kế hoạch triển khai Demand Detection và Classification.
+- [x] Xác nhận các bước kiểm thử taxonomy và scoring.
+- [x] Rà soát tập dữ liệu đánh giá và các chỉ số chất lượng.
+- [x] Đề xuất cách kiểm tra false positive và false negative.
+- [x] Rà soát điều kiện nghiệm thu nghiệp vụ.
+- [x] Bổ sung nhận xét trực tiếp vào T06 gốc.
+
+**Phạm vi review:** Đã bổ sung kế hoạch Detection H01–H07, phương pháp kiểm thử/đánh giá, bằng chứng nghiệm thu và theo dõi chất lượng. Checklist này ghi nhận review tài liệu, không xác nhận dataset/classifier/validator hoặc MVP đã hoàn thành.
+
+**Các điểm `[!]` Hải ghi nhận trong T06:**
+
+1. `[!]` **(GĐ 3 – Tuyển & Hải)** Chốt các ranh giới nhãn/topic và scoring còn mở tại T03–T05 trước khi dùng các ca đó làm rule/nhãn chuẩn production.
+2. `[!]` **(Mục 5.3, 7.5 – Hải)** Thực hiện H02, baseline Rules/validator, H06 và cung cấp báo cáo thực nghiệm; các đầu ra hiện còn ở mức thiết kế.
+3. `[!]` **(Mục 7.5, 8.5 – Tuyển & Hải)** Chốt cỡ mẫu, threshold và tiêu chí chấp nhận sau khi có dữ liệu.
+4. `[!]` **(GĐ 3, Mục 5.3 – Tuyển/Hải)** Xác nhận provider/model, giới hạn token/usage và ngân sách được duyệt trước thử nghiệm API có phí.
+5. `[!]` **(Mục 9.5 – Phước & Dũng, Hải phối hợp)** Tích hợp output, trạng thái chunk, SQL/checkpoint/phiên bản và kiểm chứng resume không bỏ sót Detection lỗi.
 
 ### Tuyển – Phụ trách sản phẩm và nghiệp vụ
 
@@ -641,3 +728,4 @@ T06 được xem là hoàn thành khi:
 | Phiên bản | Ngày | Nội dung | Trạng thái |
 |---|---|---|---|
 | V1.0 | 15/12/2026 | Xây dựng kế hoạch triển khai và vận hành MVP ban đầu | Chờ nhóm rà soát |
+| V1.0 | 16/12/2026 | Hải review kế hoạch H01–H07, dataset/kiểm thử, nghiệm thu và theo dõi chất lượng Detection | Còn triển khai và PIC chốt các điểm mở |
