@@ -372,5 +372,69 @@ class TestPipelineOrchestrator(unittest.TestCase):
         self.assertIn("rules-v2", json_text)
 
 
+class TestSafetyAndDateValidation(unittest.TestCase):
+    def test_future_and_invalid_dates_rejected(self) -> None:
+        from datetime import date
+        from app.extraction.content_processor import _extract_iso_date
+
+        ref = date(2026, 12, 17)
+        self.assertEqual(_extract_iso_date("2026-11-20T09:00:00Z", reference_date=ref), "2026-11-20")
+        self.assertEqual(_extract_iso_date("2026-12-17", reference_date=ref), "2026-12-17")
+        # +1 day tolerance for UTC+7..UTC+14 vs UTC
+        self.assertEqual(_extract_iso_date("2026-12-18", reference_date=ref), "2026-12-18")
+        # Future dates rejected
+        self.assertIsNone(_extract_iso_date("2026-12-25", reference_date=ref))
+        self.assertIsNone(_extract_iso_date("2029-05-01", reference_date=ref))
+        # Invalid calendar dates rejected
+        self.assertIsNone(_extract_iso_date("2026-02-30", reference_date=ref))
+        self.assertIsNone(_extract_iso_date("1999-12-31", reference_date=ref))
+
+    def test_ssrf_blocks_private_loopback_and_metadata_ips(self) -> None:
+        from app.crawling.upstream_adapter import UnsafeURLError, public_http_client
+
+        async def _check() -> None:
+            async with public_http_client(timeout=2.0) as client:
+                for url in (
+                    "http://127.0.0.1/",
+                    "http://169.254.169.254/latest/meta-data/",
+                    "http://192.168.1.1/",
+                    "http://10.0.0.1/",
+                ):
+                    with self.assertRaises(UnsafeURLError):
+                        await client.get(url)
+
+        asyncio.run(_check())
+
+    def test_retry_policy_skips_403_404_and_retries_503(self) -> None:
+        import httpx
+
+        calls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(request.url.path)
+            if request.url.path == "/forbidden":
+                return httpx.Response(403, request=request)
+            if request.url.path == "/missing":
+                return httpx.Response(404, request=request)
+            return httpx.Response(503, request=request)
+
+        crawler = WebsiteCrawler(CrawlerConfig(max_retries=1, crawl_delay_seconds=0.0))
+
+        async def _run() -> None:
+            transport = httpx.MockTransport(handler)
+            async with httpx.AsyncClient(transport=transport) as client:
+                _, _, s403 = await crawler._fetch_with_retry(client, "https://abc.vn/forbidden")
+                _, _, s404 = await crawler._fetch_with_retry(client, "https://abc.vn/missing")
+                _, _, s503 = await crawler._fetch_with_retry(client, "https://abc.vn/flaky")
+                self.assertEqual(s403, "http_error")
+                self.assertEqual(s404, "http_error")
+                self.assertEqual(s503, "ok")
+
+        asyncio.run(_run())
+        self.assertEqual(calls.count("/forbidden"), 1)
+        self.assertEqual(calls.count("/missing"), 1)
+        self.assertEqual(calls.count("/flaky"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

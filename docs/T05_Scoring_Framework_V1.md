@@ -160,6 +160,7 @@ Quy định:
 **Rà soát của Hải:** Giữ phương án Tuyển đã chốt: tính freshness một lần tại `scored_at`; chạy lại cùng kết quả đã lưu không tự làm mới ngày hoặc điểm. `published_at=null` áp dụng 5 điểm theo baseline, đồng thời giữ rõ trạng thái thiếu ngày; không hiểu 5 điểm là bằng chứng tín hiệu mới. `completed` hoặc `ongoing` mô tả hoạt động theo T03, không được đổi thành nhu cầu mua mới vì freshness cao.
 
 - `[!]` **Tuyển & Phước – quy ước ngày:** Chốt cách tính tuổi theo ngày/múi giờ, ranh giới 30/31, 60/61, 90/91, 180/181 và xử lý ngày đăng tương lai/sai định dạng. Đề xuất ghi lỗi ngày và review, không cho điểm “mới nhất” bằng cách ép tuổi âm về 0; chưa tự coi ngày lỗi là ngày không công bố để cộng 5 điểm.
+  - **Cập nhật Phước:** Đã bổ sung kiểm tra ngày lịch hợp lệ (`date.fromisoformat`) và chặn ngày đăng tương lai (`> UTC today + 1 ngày` để chừa sai lệch múi giờ UTC+7..UTC+14) trong `_extract_iso_date` (`app/extraction/content_processor.py`). Ngày sai/tương lai hiện trả `None`; giữ `[!]` để Tuyển & Hải chốt quy ước múi giờ (`UTC` hay `UTC+7`), ranh giới 30/31 và việc tách cờ `date_invalid` khỏi `published_at=null`.
 
 ### 4.5. Mức độ phù hợp của doanh nghiệp – 10 điểm
 

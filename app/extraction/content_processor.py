@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import re
@@ -56,17 +57,25 @@ _EN_COMMON_RE = re.compile(
 )
 
 
-def _extract_iso_date(raw: str | None) -> str | None:
+def _extract_iso_date(raw: str | None, *, reference_date: date | None = None) -> str | None:
+    """Parse YYYY-MM-DD, validate calendar date, and reject future dates (T05 Section 4.4)."""
     if not raw:
         return None
     m = _ISO_DATE_RE.search(raw.strip())
     if not m:
         return None
     iso = m.group(1)
-    year = int(iso[:4])
-    if 2000 <= year <= 2035:
-        return iso
-    return None
+    try:
+        parsed = date.fromisoformat(iso)
+    except ValueError:
+        return None
+    if parsed.year < 2000:
+        return None
+    # Allow +1 day tolerance for UTC+7..UTC+14 timezone offset vs UTC clock
+    max_allowed = (reference_date or datetime.now(timezone.utc).date()) + timedelta(days=1)
+    if parsed > max_allowed:
+        return None
+    return iso
 
 
 def _find_jsonld_date_published(obj: object) -> str | None:

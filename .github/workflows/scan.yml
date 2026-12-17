@@ -1,0 +1,73 @@
+name: Manual Crawl Sample
+
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "Space-separated official company URLs to crawl"
+        required: true
+        default: "https://fpt.com https://vng.com.vn"
+      max_pages:
+        description: "Max pages per domain (1-20)"
+        required: false
+        default: "5"
+      delay:
+        description: "Crawl delay seconds per domain"
+        required: false
+        default: "1.5"
+
+permissions:
+  contents: read
+
+jobs:
+  crawl-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run sample bounded crawler
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONIOENCODING: "utf-8"
+          INPUT_URLS: ${{ inputs.urls }}
+          INPUT_MAX_PAGES: ${{ inputs.max_pages }}
+          INPUT_DELAY: ${{ inputs.delay }}
+        run: |
+          python - <<'PY'
+          import os, shlex, subprocess, sys
+          urls = shlex.split(os.environ["INPUT_URLS"])
+          if not urls:
+              raise SystemExit("No URLs provided")
+          cmd = [
+              sys.executable,
+              "scripts/crawl_sample.py",
+              *urls,
+              "--max-pages",
+              os.environ["INPUT_MAX_PAGES"],
+              "--delay",
+              os.environ["INPUT_DELAY"],
+          ]
+          with open("crawl_output.json", "w", encoding="utf-8") as fh:
+              res = subprocess.run(cmd, stdout=fh, stderr=sys.stderr, text=True)
+          raise SystemExit(res.returncode)
+          PY
+
+      - name: Upload crawl summary artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crawl-sample-output
+          path: crawl_output.json
+          if-no-files-found: ignore
+          retention-days: 7
