@@ -115,9 +115,18 @@ Nếu nội dung chỉ đề cập chung chung đến AI hoặc Data mà không 
 - **Không suy diễn quan hệ cha/con:** Power BI không tự kéo theo TOP01, Python không tự kéo theo TOP04, SQL không tự kéo theo TOP06. Gán thêm mã khi nội dung thể hiện một phần kỹ năng/phương pháp tương ứng; không dựa vào việc các công cụ thường được dùng cùng nhau.
 - **Không tạo trùng:** SQL và Python cùng hoạt động trả TOP02 một lần; Python/SQL/Power BI cùng chương trình có thể trả TOP02 và TOP03 trên một tín hiệu. Các hoạt động khác nhau cùng trang được tách theo T03 và giữ evidence riêng.
 - **Topic chính/phụ:** Contract T02 hiện dùng một mảng, chưa có trường primary/secondary. Thứ tự mảng không có nghĩa ưu tiên thương mại và không dùng để cộng điểm; nếu cần lưu riêng topic chính/phụ, Hải và Dũng thống nhất contract trước khi thêm trường.
-- `[!]` **Tuyển – ranh giới TOP01/TOP04 và TOP02/TOP06:** ML thuộc TOP01 trong bảng hiện hành nhưng có thể xuất hiện trong chương trình AI; SQL có thể là một phần khóa Data Engineering. Đề xuất giữ mã theo nội dung kỹ năng thể hiện cụ thể, không tự gắn mã nhóm rộng hơn chỉ vì cùng công nghệ. Cần Tuyển chốt các ca có nội dung chồng lấn trước khi dùng làm nhãn chuẩn H02.
-- `[!]` **Tuyển – ranh giới TOP07:** Đề xuất chỉ dùng TOP07 khi chủ đề đào tạo liên quan được nêu rõ và chưa khớp TOP01–TOP06; cần xác nhận ví dụ bao gồm/loại trừ ở ranh giới “technology” để classifier không tự mở rộng phạm vi. Nội dung không rõ chủ đề vẫn giữ review theo T02, không mặc định TOP07.
+- `[x]` **Tuyển – ranh giới TOP01/TOP04 và TOP02/TOP06:** ML thuộc TOP01 trong bảng hiện hành nhưng có thể xuất hiện trong chương trình AI; SQL có thể là một phần khóa Data Engineering. Đề xuất giữ mã theo nội dung kỹ năng thể hiện cụ thể, không tự gắn mã nhóm rộng hơn chỉ vì cùng công nghệ. Cần Tuyển chốt các ca có nội dung chồng lấn trước khi dùng làm nhãn chuẩn H02.
+1. ML là một nhánh của AI, không tạo hai topic riêng chỉ vì bài viết đồng thời nhắc đến AI và Machine Learning.
+2. SQL thuộc nhóm Data Analytics/Data Engineering tùy mục đích sử dụng.
+3. Data Pipeline, ETL/ELT, Data Warehouse, Data Lake thuộc Data Engineering.
+4. Nếu bài viết thực sự có nhiều nhu cầu đào tạo độc lập thì cho phép gắn nhiều topic.
+- `[x]` **Tuyển – ranh giới TOP07:** Đề xuất chỉ dùng TOP07 khi chủ đề đào tạo liên quan được nêu rõ và chưa khớp TOP01–TOP06; cần xác nhận ví dụ bao gồm/loại trừ ở ranh giới “technology” để classifier không tự mở rộng phạm vi. Nội dung không rõ chủ đề vẫn giữ review theo T02, không mặc định TOP07.
+ 1. Chỉ gắn TOP07 khi nội dung liên quan trực tiếp đến công nghệ, kỹ năng hoặc hoạt động Data/AI nhưng chưa thuộc rõ TOP01–TOP06.
+2. Không gắn TOP07 cho nội dung chuyển đổi số chung chung, ERP/CRM đơn thuần hoặc tin tức công nghệ không liên quan đào tạo.
+3. Nếu nội dung thuộc TOP01–TOP06 thì ưu tiên topic chuyên biệt, không gắn thêm TOP07 chỉ để dự phòng.
+4. Nếu không xác định được topic phù hợp thì để unknown, không ép phân loại TOP07.
 
+5. Không gắn topic chỉ vì từ khóa xuất hiện thoáng qua; phải có ngữ cảnh thể hiện nhu cầu hoặc hoạt động liên quan.
 ## 4. Industry Context – Ngữ cảnh ngành nghề
 
 Sellbird không giới hạn ngành nghề doanh nghiệp.
@@ -247,8 +256,12 @@ Loại trừ:
 - **Ngữ cảnh và phủ định:** Phân biệt “tìm đơn vị đào tạo” với “không tìm đơn vị đào tạo”, nội dung trích lời khách hàng, thông báo của đối tác hoặc bài viết thuật lại sự kiện cũ. Không chuyển nhu cầu của bên được nhắc tới thành nhu cầu của doanh nghiệp phát hành trang.
 - **Reason và review:** Ghi reason chỉ rõ mục 5.1–5.7 được áp dụng và evidence của ứng viên. Phân biệt loại trừ có căn cứ, trùng lặp, nguồn chưa xác minh và lỗi xử lý; không dùng cùng một kết quả `not_training_demand` cho mọi trường hợp. Output review/errors theo T02, không tự thêm enum nghiệp vụ.
 - **Thiếu dữ liệu:** Trang chỉ có ảnh/PDF chưa đọc, trang JavaScript bị bỏ qua, chunk lỗi hoặc nội dung bị cắt là thiếu phạm vi xử lý. Không biến các trường hợp này thành negative examples của nội dung đã đọc đầy đủ.
-- `[!]` **Tuyển – thống nhất mục 5.1/5.5 với 5.2:** Mục 5.1 có ví dụ doanh nghiệp đang ứng dụng AI, mục 5.5 có tin đầu tư hạ tầng và chỉ giữ khi có evidence đào tạo; mục 5.2/T03 lại cho phép ghi nhận technology adoption là tín hiệu bối cảnh. Đề xuất phân biệt “không đủ điều kiện buyer demand” với “loại khỏi mọi tín hiệu”, giữ bối cảnh đúng chủ thể khi phù hợp phạm vi. Chờ Tuyển chốt, chưa tự sửa các ví dụ hoặc gán nhãn chuẩn cho ca mâu thuẫn.
-
+- `[x]` **Tuyển – thống nhất mục 5.1/5.5 với 5.2:** Mục 5.1 có ví dụ doanh nghiệp đang ứng dụng AI, mục 5.5 có tin đầu tư hạ tầng và chỉ giữ khi có evidence đào tạo; mục 5.2/T03 lại cho phép ghi nhận technology adoption là tín hiệu bối cảnh. Đề xuất phân biệt “không đủ điều kiện buyer demand” với “loại khỏi mọi tín hiệu”, giữ bối cảnh đúng chủ thể khi phù hợp phạm vi. Chờ Tuyển chốt, chưa tự sửa các ví dụ hoặc gán nhãn chuẩn cho ca mâu thuẫn.
+1. Technology Adoption đơn thuần không phải buyer demand.
+2. Vẫn lưu contextual_signal nếu có liên quan trực tiếp đến Data/AI.
+3. Không cho signal này vào nhóm direct_demand.
+4. Nếu có bằng chứng đào tạo nhân sự liên quan thì phân loại lại theo intent và qualification tương ứng.
+5. ERP/CRM hoặc chuyển đổi số chung chung vẫn excluded.
 ## 6. Ambiguous Cases – Trường hợp cần đánh giá ngữ cảnh
 
 | Case | Ví dụ | Hướng xử lý |
@@ -381,9 +394,9 @@ Tất cả thành viên làm việc trực tiếp trên tài liệu T04 gốc. K
 
 **Các điểm `[!]` Hải ghi nhận trong T04:**
 
-1. `[!]` **(Mục 3.4 – Tuyển)** Chốt ranh giới các topic chồng lấn và cách gán mã cho ML/AI, SQL/Data Engineering.
-2. `[!]` **(Mục 3.4 – Tuyển)** Chốt ví dụ bao gồm/loại trừ cho TOP07 ở ranh giới chủ đề công nghệ liên quan.
-3. `[!]` **(Mục 5.8 – Tuyển)** Phân biệt loại khỏi buyer demand với loại mọi tín hiệu bối cảnh ở technology adoption.
+1. `[x]` **(Mục 3.4 – Tuyển)** Chốt ranh giới các topic chồng lấn và cách gán mã cho ML/AI, SQL/Data Engineering.
+2. `[x]` **(Mục 3.4 – Tuyển)** Chốt ví dụ bao gồm/loại trừ cho TOP07 ở ranh giới chủ đề công nghệ liên quan.
+3. `[x]` **(Mục 5.8 – Tuyển)** Phân biệt loại khỏi buyer demand với loại mọi tín hiệu bối cảnh ở technology adoption.
 4. `[!]` **(Mục 7.2 – Hải & Tuyển)** Hoàn thiện tập mẫu, đo chất lượng và chốt tiêu chí nghiệm thu sau thử nghiệm.
 
 ### 10.3. Phước – Crawler & Pipeline Engineering Owner
