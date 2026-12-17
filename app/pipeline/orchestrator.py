@@ -21,6 +21,7 @@ from app.crawling.url_priority import is_same_domain
 from app.extraction.content_processor import ContentProcessor
 from app.detection.engine import error_details, failure_output
 from app.detection.validation import compute_chunk_layout_hash, validate_detection_output
+from app.scoring.engine import validate_page_scores
 
 
 class CheckpointStore(Protocol):
@@ -63,6 +64,7 @@ class InMemoryCheckpointStore:
             processing_status=page.processing_status,
             chunk_layout_hash=compute_chunk_layout_hash(page),
             detection_output=page.detection_output,
+            scoring_output=page.scoring_output,
             processing_key=page.processing_key,
         ).model_copy(deep=True)
         self._page_checkpoints[(page.company_id, page.canonical_url)] = checkpoint
@@ -99,7 +101,7 @@ class PipelineOrchestrator:
         checkpoint_store: CheckpointStore | None = None,
         detector: Callable[[ProcessedPage], dict[str, Any]] | None = None,
         detection_version: str | None = None,
-        on_processed_page: Callable[[ProcessedPage], None] | None = None,
+        on_processed_page: Callable[[ProcessedPage], dict[str, Any] | None] | None = None,
         downstream_version: str = "downstream-v1",
     ) -> None:
         self.crawler = crawler or WebsiteCrawler()
@@ -113,6 +115,10 @@ class PipelineOrchestrator:
         if detection_version and detector_version and detection_version != detector_version:
             raise ValueError("Pipeline and detector versions must agree")
         self.detection_version = detection_version or detector_version or "rules-v1"
+        self.requires_scores = getattr(on_processed_page, "scoring_version", None) is not None
+        scorer_version = getattr(on_processed_page, "processing_version", None)
+        if scorer_version is not None:
+            downstream_version = f"{downstream_version}.{scorer_version}"
         if on_processed_page is not None and not downstream_version.strip():
             raise ValueError("Downstream callback version must be nonempty")
         self.processing_key = hashlib.sha256(json.dumps({
@@ -205,6 +211,10 @@ class PipelineOrchestrator:
                                     cached = validate_detection_output(previous_output, processed,
                                                                        expected_detection_version=self.detection_version)
                                     reusable = cached.processing_status == "classified"
+                                    if reusable and self.requires_scores:
+                                        score_source = processed.model_copy(deep=True)
+                                        score_source.detection_output = previous_output
+                                        validate_page_scores(checkpoint.scoring_output, score_source)
                                 except Exception:
                                     previous_output = None
                         if reusable:
@@ -246,7 +256,11 @@ class PipelineOrchestrator:
                         # Give callbacks an isolated snapshot; they cannot rewrite validated source.
                         if self.on_processed_page is not None and processed.processing_status != "failed":
                             try:
-                                self.on_processed_page(processed.model_copy(deep=True))
+                                score_result = self.on_processed_page(processed.model_copy(deep=True))
+                                if score_result is not None:
+                                    processed.scoring_output = validate_page_scores(score_result, processed)
+                                elif self.requires_scores and processed.processing_status == "classified":
+                                    raise ValueError("Scorer did not return scores")
                             except Exception:
                                 processed.processing_status = "failed"
                                 if validated is not None:

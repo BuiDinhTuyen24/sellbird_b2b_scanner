@@ -149,6 +149,7 @@ class ProcessedPage(BaseModel):
     processing_status: ProcessingStatus = "processed"
     detection_version: str | None = None
     detection_output: dict[str, Any] | None = None
+    scoring_output: dict[str, Any] | None = None
     processing_key: str | None = None
     discovered_attachments: list[AttachmentMeta] = Field(default_factory=list)
 
@@ -163,6 +164,7 @@ class PageCheckpoint(BaseModel):
     processing_status: ProcessingStatus = "processed"
     chunk_layout_hash: str | None = None
     detection_output: dict[str, Any] | None = None
+    scoring_output: dict[str, Any] | None = None
     processing_key: str | None = None
 
 
