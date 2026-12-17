@@ -231,7 +231,12 @@ Quy tắc:
 
 - Trong output kỹ thuật dùng tên `demand_status`, ánh xạ nguyên giá trị `status` của T03 theo contract T02. `processing_status=classified` chỉ có nghĩa đã xử lý hợp lệ, không đồng nghĩa `demand_status=confirmed` hoặc `qualification=direct_demand`.
 - `uncertain` dùng khi có tín hiệu liên quan nhưng căn cứ về nhu cầu còn yếu; `unknown` dùng khi nguồn không cung cấp đủ thông tin để xác định giai đoạn. Thiếu ngày đăng giữ `published_at=null`, không tự động biến hoạt động thành `planned` hoặc `confirmed`.
-- `[!]` **Tuyển – ưu tiên khi Status chồng lấn:** Nội dung “đang tìm đơn vị để đào tạo quý tới” vừa có evidence nhu cầu rõ (`confirmed`) vừa có kế hoạch tương lai (`planned`). Đề xuất ưu tiên giai đoạn được mô tả cụ thể (`planned`/`ongoing`/`completed`), dùng `confirmed` khi rõ nhu cầu nhưng không có giai đoạn cụ thể hơn; cần Tuyển xác nhận trước khi đưa thành rule/nhãn chuẩn đánh giá. Khi chưa chốt, giữ ứng viên cần review, không tự quyết nhãn chuẩn cho ca này.
+- `[x]` **Tuyển – ưu tiên khi Status chồng lấn:** Nội dung “đang tìm đơn vị để đào tạo quý tới” vừa có evidence nhu cầu rõ (`confirmed`) vừa có kế hoạch tương lai (`planned`). Đề xuất ưu tiên giai đoạn được mô tả cụ thể (`planned`/`ongoing`/`completed`), dùng `confirmed` khi rõ nhu cầu nhưng không có giai đoạn cụ thể hơn; cần Tuyển xác nhận trước khi đưa thành rule/nhãn chuẩn đánh giá. Khi chưa chốt, giữ ứng viên cần review, không tự quyết nhãn chuẩn cho ca này.
+- Quy tắc:
+  1. Nếu có nhiều chương trình khác nhau → tách thành các signal riêng.
+  2. Nếu cùng một chương trình có nhiều trạng thái → lấy trạng thái mới nhất theo mốc thời gian được nêu rõ.
+  3. Nếu không xác định được trình tự → chọn trạng thái có bằng chứng rõ ràng nhất; nếu vẫn không đủ căn cứ thì dùng uncertain.
+  4. Không lấy trạng thái completed của chương trình cũ để áp cho chương trình mới.
 
 # 5. BUSINESS ROLE – VAI TRÒ CỦA DOANH NGHIỆP
 
@@ -278,8 +283,12 @@ Qualification không thay thế Intent, Status hoặc Business Role. Đây là m
 - `direct_demand` cần evidence về thuê/mua dịch vụ đào tạo bên ngoài và vai trò phù hợp; không suy ra từ `confirmed`, confidence cao hoặc tổng điểm cao.
 - `business_role` gán theo từng hoạt động; chưa rõ người mua/người bán thì giữ `unknown` và cần review. Không loại cả doanh nghiệp chỉ vì một hoạt động có role `provider`.
 - `qualification` giữ bốn mã hiện có, không tự thêm `unknown` hoặc dùng `excluded` để biểu diễn thiếu thông tin. Nếu chưa đủ cơ sở chọn qualification, giữ ứng viên ở kết quả review, chưa ghi vào danh sách signal hợp lệ.
-- `[!]` **Tuyển – qualification của tuyển trainer/workshop:** Mục 6 yêu cầu đánh giá theo vai trò và mục đích nhưng chưa quy định đầy đủ kết quả cho trainer tuyển nội bộ (`employer`) hoặc workshop chưa rõ audience. Đề xuất chưa cho phép `direct_demand` khi thiếu evidence thuê bên ngoài; cần Tuyển chốt bảng qualification cho các ca này trước khi tạo nhãn chuẩn và tự động scoring.
-
+- `[x]` **Tuyển – qualification của tuyển trainer/workshop:** Mục 6 yêu cầu đánh giá theo vai trò và mục đích nhưng chưa quy định đầy đủ kết quả cho trainer tuyển nội bộ (`employer`) hoặc workshop chưa rõ audience. Đề xuất chưa cho phép `direct_demand` khi thiếu evidence thuê bên ngoài; cần Tuyển chốt bảng qualification cho các ca này trước khi tạo nhãn chuẩn và tự động scoring.
+  Chốt: 
+- workshop_event.
+- Nếu chưa rõ workshop dành cho nhân viên nội bộ hay khách hàng/cộng đồng → contextual_signal.
+- Nếu xác nhận workshop phục vụ đào tạo nội bộ → xem xét potential_demand.
+- Nếu có bằng chứng tìm đơn vị đào tạo bên ngoài → direct_demand.
 # 7. POSITIVE EXAMPLES – TRƯỜNG HỢP CÓ GIÁ TRỊ
 
 | Nội dung công khai | Intent | Status | Role | Qualification |
@@ -291,8 +300,13 @@ Qualification không thay thế Intent, Status hoặc Business Role. Đây là m
 | Tổ chức workshop Power BI cho đội ngũ phân tích nội bộ | workshop_event | planned | buyer | potential_demand |
 | Tìm đối tác cùng triển khai chương trình đào tạo AI | looking_for_provider | confirmed | buyer | direct_demand |
 
-- `[!]` **Tuyển – ví dụ hợp tác ở dòng cuối:** “Cùng triển khai” chưa phân biệt thuê dịch vụ cho nhân viên với cùng tổ chức chương trình. Theo mục 5, có thể là `partner`; đề xuất chỉ giữ bộ nhãn buyer/direct khi bổ sung bằng chứng thuê đào tạo cho nhân sự. Chờ Tuyển xác nhận cách sửa ví dụ; chưa dùng dòng này làm nhãn chuẩn H02.
-
+- `[x]` **Tuyển – ví dụ hợp tác ở dòng cuối:** “Cùng triển khai” chưa phân biệt thuê dịch vụ cho nhân viên với cùng tổ chức chương trình. Theo mục 5, có thể là `partner`; đề xuất chỉ giữ bộ nhãn buyer/direct khi bổ sung bằng chứng thuê đào tạo cho nhân sự. Chờ Tuyển xác nhận cách sửa ví dụ; chưa dùng dòng này làm nhãn chuẩn H02.
+  Xác nhận
+1. buyer: Có bằng chứng doanh nghiệp mua, tìm kiếm hoặc đặt hàng dịch vụ đào tạo.
+2. provider: Có bằng chứng doanh nghiệp cung cấp dịch vụ đào tạo.
+3. partner: Có bằng chứng hai bên cùng hợp tác, đồng tổ chức hoặc đồng triển khai.
+4. Không mặc định bên đăng bài là buyer.
+5. Nếu chỉ nói “phối hợp triển khai” mà không rõ vai trò từng bên → unknown, không tự suy diễn.
 # 8. NEGATIVE EXAMPLES – TRƯỜNG HỢP KHÔNG PHẢI NHU CẦU
 
 | Nội dung công khai | Intent | Lý do |
@@ -334,8 +348,11 @@ Các câu dưới đây là ví dụ synthetic để kiểm tra logic, không th
 | Một trang có chương trình bán khóa học và nhu cầu đào tạo nhân viên riêng | Tách hai hoạt động, kiểm tra role/evidence độc lập | Loại toàn trang vì có provider promotion |
 
 - **Đánh giá Positive/Negative hiện có:** Các ví dụ tìm provider, đào tạo nội bộ, tuyển dụng thông thường và quảng bá khóa học có thể chuyển thành ca kiểm tra. Nhãn còn phụ thuộc ngữ cảnh phải giữ review; không coi mọi dòng ví dụ là ground truth đã được cả team chốt.
-- `[!]` **Tuyển – giới hạn `technology_adoption`:** Ví dụ ERP tại mục 8 là `not_training_demand`, trong khi mục 3.5 và Rule 05 cho phép giữ triển khai công nghệ là tín hiệu bối cảnh. Cần Tuyển xác nhận ranh giới nội dung ERP ngoài phạm vi và triển khai công nghệ thuộc phạm vi T04; không tự đổi baseline hoặc dùng ví dụ này làm nhãn chuẩn khi thiếu ngữ cảnh.
-
+- `[x]` **Tuyển – giới hạn `technology_adoption`:** Ví dụ ERP tại mục 8 là `not_training_demand`, trong khi mục 3.5 và Rule 05 cho phép giữ triển khai công nghệ là tín hiệu bối cảnh. Cần Tuyển xác nhận ranh giới nội dung ERP ngoài phạm vi và triển khai công nghệ thuộc phạm vi T04; không tự đổi baseline hoặc dùng ví dụ này làm nhãn chuẩn khi thiếu ngữ cảnh.
+1. Chỉ đề cập triển khai ERP, CRM, phần mềm quản trị hoặc chuyển đổi số nói chung → excluded.
+2. Có đề cập triển khai công nghệ kèm nhu cầu nâng cao kỹ năng, đào tạo nhân sự Data/AI → contextual_signal hoặc qualification phù hợp hơn nếu có nhu cầu đào tạo rõ.
+3. Có bằng chứng tìm kiếm đơn vị đào tạo Data/AI → direct_demand.
+4. Không coi việc ứng dụng ERP đơn thuần là tín hiệu nhu cầu đào tạo.
 # 10. EVIDENCE REQUIREMENTS – YÊU CẦU BẰNG CHỨNG
 
 Mọi tín hiệu được phân loại cần có bằng chứng truy xuất được.
@@ -516,10 +533,10 @@ Quy ước:
 
 **Các điểm `[!]` Hải ghi nhận trong T03 và đang chờ Tuyển chốt:**
 
-1. `[!]` **(Mục 4)** Ưu tiên `confirmed` với `planned`/`ongoing`/`completed` khi một nội dung thỏa nhiều trạng thái.
-2. `[!]` **(Mục 6)** Qualification cho tuyển trainer nội bộ và workshop chưa rõ audience; chưa có quy tắc đủ để tự gán nhãn chuẩn.
-3. `[!]` **(Mục 7)** Ví dụ “cùng triển khai chương trình đào tạo” chưa phân biệt buyer với partner.
-4. `[!]` **(Mục 9.1)** Ranh giới ví dụ ERP bị loại trừ với `technology_adoption` được giữ làm bối cảnh theo phạm vi T04.
+1. `[x]` **(Mục 4)** Ưu tiên `confirmed` với `planned`/`ongoing`/`completed` khi một nội dung thỏa nhiều trạng thái.
+2. `[x]` **(Mục 6)** Qualification cho tuyển trainer nội bộ và workshop chưa rõ audience; chưa có quy tắc đủ để tự gán nhãn chuẩn.
+3. `[x]` **(Mục 7)** Ví dụ “cùng triển khai chương trình đào tạo” chưa phân biệt buyer với partner.
+4. `[x]` **(Mục 9.1)** Ranh giới ví dụ ERP bị loại trừ với `technology_adoption` được giữ làm bối cảnh theo phạm vi T04.
 
 ## 14.3. Phước – Crawler & Pipeline Engineering
 
