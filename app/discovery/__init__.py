@@ -14,6 +14,10 @@ from app.discovery.verifier import (
     build_company_id,
     discover_and_normalize,
     extract_company_name,
+    is_valid_http_url,
+    normalize_and_dedup_results,
+    verify_company_website,
+    verify_discovered_companies,
 )
 
 __all__ = [
@@ -28,4 +32,8 @@ __all__ = [
     "build_company_id",
     "discover_and_normalize",
     "extract_company_name",
+    "is_valid_http_url",
+    "normalize_and_dedup_results",
+    "verify_company_website",
+    "verify_discovered_companies",
 ]

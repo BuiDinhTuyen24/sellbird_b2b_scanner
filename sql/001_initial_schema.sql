@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS website_pages (
     clean_text TEXT NOT NULL DEFAULT '',
     section_heading TEXT,
     content_hash TEXT NOT NULL DEFAULT '',
+    chunk_layout_hash TEXT,
     page_type TEXT NOT NULL DEFAULT 'other'
         CHECK (page_type IN ('training', 'news', 'careers', 'products', 'about', 'other')),
     language TEXT NOT NULL DEFAULT 'unknown'
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS website_pages (
             'classified', 'skipped_unchanged', 'failed'
         )),
     detection_version TEXT,
+    processing_key TEXT,
     detection_output JSONB,
     discovered_attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -70,7 +72,7 @@ CREATE INDEX IF NOT EXISTS idx_website_pages_company_id
     ON website_pages (company_id);
 
 CREATE INDEX IF NOT EXISTS idx_website_pages_checkpoint
-    ON website_pages (company_id, content_hash, detection_version);
+    ON website_pages (company_id, content_hash, detection_version, processing_key);
 
 -- ============================================================================
 -- 3. scan_runs: Execution history for each pipeline batch run
@@ -82,10 +84,12 @@ CREATE TABLE IF NOT EXISTS scan_runs (
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'running', 'completed', 'partial', 'failed')),
     detection_version TEXT NOT NULL DEFAULT 'rules-v1',
+    processing_key TEXT,
     started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     finished_at TIMESTAMPTZ,
     companies_attempted INTEGER NOT NULL DEFAULT 0,
     companies_succeeded INTEGER NOT NULL DEFAULT 0,
+    companies_partial INTEGER NOT NULL DEFAULT 0,
     companies_failed INTEGER NOT NULL DEFAULT 0,
     companies_skipped_resumed INTEGER NOT NULL DEFAULT 0,
     pages_crawled INTEGER NOT NULL DEFAULT 0,
@@ -112,6 +116,7 @@ CREATE TABLE IF NOT EXISTS scan_run_companies (
     normalized_domain TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'running', 'completed', 'partial', 'failed', 'skipped')),
+    processing_key TEXT,
     pages_crawled INTEGER NOT NULL DEFAULT 0,
     pages_processed INTEGER NOT NULL DEFAULT 0,
     pages_unchanged INTEGER NOT NULL DEFAULT 0,
@@ -150,7 +155,7 @@ CREATE TABLE IF NOT EXISTS training_signals (
             'direct_demand', 'potential_demand', 'contextual_signal', 'excluded'
         )),
     topics JSONB NOT NULL DEFAULT '[]'::jsonb,
-    evidence_quote TEXT NOT NULL,
+    evidence_text TEXT NOT NULL,
     evidence_hash TEXT NOT NULL,
     evidence_start INTEGER CHECK (evidence_start >= 0),
     evidence_end INTEGER CHECK (evidence_end > evidence_start),
@@ -165,6 +170,8 @@ CREATE TABLE IF NOT EXISTS training_signals (
     review_reasons JSONB NOT NULL DEFAULT '[]'::jsonb,
     reason TEXT,
     score INTEGER CHECK (score >= 0 AND score <= 100),
+    score_band TEXT,
+    score_components JSONB NOT NULL DEFAULT '{}'::jsonb,
     detection_version TEXT,
     rule_version TEXT,
     score_explanation JSONB NOT NULL DEFAULT '{}'::jsonb,
