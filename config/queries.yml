@@ -1,0 +1,27 @@
+# Sellbird Radar MVP - Discovery Query Configuration
+# Task: D02 (Owner: Dung | Reviewer: Tuyen, Hai)
+# Bounded limits prevent runaway Serper API quota spend.
+
+defaults:
+  country: vn
+  language: vi
+  max_results_per_query: 10
+  max_companies_per_run: 30
+
+queries:
+  - id: q_vn_data_ai_training
+    industry: technology
+    language: vi
+    query: '"đào tạo nội bộ" "AI" OR "Data" doanh nghiệp Việt Nam'
+  - id: q_vn_powerbi_training
+    industry: finance_banking
+    language: vi
+    query: '"đào tạo" "Power BI" OR "phân tích dữ liệu" ngân hàng OR tập đoàn Việt Nam'
+  - id: q_vn_digital_transformation_mfg
+    industry: manufacturing
+    language: vi
+    query: '"chuyển đổi số" "nâng cao năng lực" công ty sản xuất Việt Nam'
+  - id: q_en_vn_corporate_training
+    industry: enterprise
+    language: en
+    query: '"corporate training" OR "upskilling" "Data" OR "AI" Vietnam company'
