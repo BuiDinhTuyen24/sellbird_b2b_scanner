@@ -131,18 +131,39 @@ class WebsiteCrawler:
         client: httpx.AsyncClient,
         url: str,
     ) -> tuple[httpx.Response | None, str | None, str]:
-        """Fetch URL with bounded exponential backoff; never retry 403/404/SSRF."""
+        """Fetch URL via streaming with bounded byte cap & exponential backoff.
+
+        Aborts immediately if Content-Length or streamed bytes exceed
+        `config.max_response_bytes` (prevents OOM on oversized responses).
+        Never retries 403/404/SSRF/too_large.
+        """
         attempt = 0
+        limit = self.config.max_response_bytes
         while True:
             try:
-                resp = await client.get(url)
-                if resp.status_code in _NON_RETRYABLE_STATUSES:
-                    return resp, f"HTTP {resp.status_code}", "http_error"
-                if resp.status_code in _RETRYABLE_STATUSES and attempt < self.config.max_retries:
-                    attempt += 1
-                    await asyncio.sleep(1.0 * (2 ** (attempt - 1)))
-                    continue
-                return resp, None, "ok"
+                async with client.stream("GET", url) as resp:
+                    if resp.status_code in _NON_RETRYABLE_STATUSES:
+                        return resp, f"HTTP {resp.status_code}", "http_error"
+                    if resp.status_code in _RETRYABLE_STATUSES and attempt < self.config.max_retries:
+                        attempt += 1
+                        await asyncio.sleep(1.0 * (2 ** (attempt - 1)))
+                        continue
+
+                    content_length_raw = resp.headers.get("content-length", "").strip()
+                    if content_length_raw.isdigit() and int(content_length_raw) > limit:
+                        return None, f"Content-Length {content_length_raw} exceeds limit {limit}", "too_large"
+
+                    chunks: list[bytes] = []
+                    total = 0
+                    async for chunk in resp.aiter_bytes():
+                        total += len(chunk)
+                        if total > limit:
+                            return None, f"Streamed response exceeds limit {limit} bytes", "too_large"
+                        chunks.append(chunk)
+
+                    # Materialize response content cleanly so callers can use resp.text / resp.content
+                    resp._content = b"".join(chunks)
+                    return resp, None, "ok"
             except UnsafeURLError as exc:
                 return None, f"Blocked unsafe URL/redirect: {exc}", "unsafe_url"
             except (httpx.TimeoutException, httpx.NetworkError) as exc:
@@ -167,23 +188,35 @@ class WebsiteCrawler:
         client: httpx.AsyncClient,
         base_origin: str,
         normalized_domain: str,
+        robots_sitemaps: list[str] | None = None,
     ) -> list[str]:
-        sitemap_url = f"{base_origin}/sitemap.xml"
-        resp, _, _ = await self._fetch_with_retry(client, sitemap_url)
-        if resp is None or resp.status_code != 200:
-            return []
+        candidates: list[str] = []
+        seen_sm: set[str] = set()
+        for sm in list(robots_sitemaps or []) + [f"{base_origin}/sitemap.xml"]:
+            norm_sm = normalize_url(sm)
+            if norm_sm and norm_sm not in seen_sm and is_same_domain(norm_sm, normalized_domain):
+                seen_sm.add(norm_sm)
+                candidates.append(norm_sm)
 
-        parsed = parse_sitemap_xml(resp.text, max_urls=300)
-        urls: list[str] = list(parsed.urls)
-
-        # Fetch up to 3 child sitemaps if sitemapindex is used
-        for child_url in parsed.child_sitemaps[:3]:
-            if not is_same_domain(child_url, normalized_domain):
+        urls: list[str] = []
+        for sitemap_url in candidates[:3]:
+            resp, _, _ = await self._fetch_with_retry(client, sitemap_url)
+            if resp is None or resp.status_code != 200:
                 continue
-            child_resp, _, _ = await self._fetch_with_retry(client, child_url)
-            if child_resp is not None and child_resp.status_code == 200:
-                child_parsed = parse_sitemap_xml(child_resp.text, max_urls=200)
-                urls.extend(child_parsed.urls)
+
+            parsed = parse_sitemap_xml(resp.text, max_urls=300)
+            urls.extend(parsed.urls)
+
+            # Fetch up to 3 child sitemaps if sitemapindex is used
+            for child_url in parsed.child_sitemaps[:3]:
+                if not is_same_domain(child_url, normalized_domain):
+                    continue
+                child_resp, _, _ = await self._fetch_with_retry(client, child_url)
+                if child_resp is not None and child_resp.status_code == 200:
+                    child_parsed = parse_sitemap_xml(child_resp.text, max_urls=200)
+                    urls.extend(child_parsed.urls)
+            if urls:
+                break
 
         result: list[str] = []
         for u in urls:
@@ -234,7 +267,12 @@ class WebsiteCrawler:
             delay = max(self.config.crawl_delay_seconds, robots.crawl_delay() or 0.0)
 
             push_url(start_url, depth=0)
-            for sm_url in await self._discover_sitemap_urls(client, base_origin, target.normalized_domain):
+            for sm_url in await self._discover_sitemap_urls(
+                client,
+                base_origin,
+                target.normalized_domain,
+                robots_sitemaps=robots.sitemaps(),
+            ):
                 push_url(sm_url, depth=1)
 
             while heap and len(pages) < self.config.max_pages_per_domain:

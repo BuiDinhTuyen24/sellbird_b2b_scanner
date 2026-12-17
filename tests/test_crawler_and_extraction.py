@@ -435,6 +435,59 @@ class TestSafetyAndDateValidation(unittest.TestCase):
         self.assertEqual(calls.count("/missing"), 1)
         self.assertEqual(calls.count("/flaky"), 2)
 
+    def test_robots_sitemaps_and_config_from_env(self) -> None:
+        from unittest import mock
+
+        robots_txt = """
+        User-agent: *
+        Disallow: /admin/
+        Sitemap: https://abc.vn/sitemap_index.xml
+        Sitemap: https://abc.vn/wp-sitemap.xml # inline comment
+        Sitemap: https://abc.vn/sitemap_index.xml
+        """
+        policy = RobotsPolicy(robots_txt)
+        self.assertEqual(
+            policy.sitemaps(),
+            ["https://abc.vn/sitemap_index.xml", "https://abc.vn/wp-sitemap.xml"],
+        )
+
+        with mock.patch.dict(
+            "os.environ",
+            {
+                "MAX_PAGES_PER_DOMAIN": "20",
+                "REQUEST_TIMEOUT_SECONDS": "12.5",
+                "CRAWL_DELAY_SECONDS": "2.0",
+                "CRAWLER_USER_AGENT": "CustomBot/1.0",
+            },
+            clear=False,
+        ):
+            cfg = CrawlerConfig.from_env()
+            self.assertEqual(cfg.max_pages_per_domain, 20)
+            self.assertEqual(cfg.request_timeout_seconds, 12.5)
+            self.assertEqual(cfg.crawl_delay_seconds, 2.0)
+            self.assertEqual(cfg.user_agent, "CustomBot/1.0")
+
+    def test_streaming_aborts_oversized_response(self) -> None:
+        import httpx
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/huge-header":
+                return httpx.Response(200, headers={"content-length": "9999999"}, content=b"x", request=request)
+            return httpx.Response(200, content=b"a" * 70000, request=request)
+
+        crawler = WebsiteCrawler(CrawlerConfig(max_response_bytes=65536, max_retries=0))
+
+        async def _run() -> None:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                r1, _, s1 = await crawler._fetch_with_retry(client, "https://abc.vn/huge-header")
+                r2, _, s2 = await crawler._fetch_with_retry(client, "https://abc.vn/huge-body")
+                self.assertIsNone(r1)
+                self.assertEqual(s1, "too_large")
+                self.assertIsNone(r2)
+                self.assertEqual(s2, "too_large")
+
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main()

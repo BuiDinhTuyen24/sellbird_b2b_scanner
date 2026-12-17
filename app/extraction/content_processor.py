@@ -261,7 +261,6 @@ def make_page_id(company_id: str, canonical_url: str) -> str:
 
 def build_chunks(
     clean_text: str,
-    paragraphs: list[str],
     *,
     section_heading: str | None = None,
     max_chunk_chars: int = 4000,
@@ -396,7 +395,6 @@ class ContentProcessor:
         # 5. Chunking with input limits & truncation tracking (T02 Section 3.4)
         chunks, truncated, unprocessed_chars = build_chunks(
             clean_text,
-            paragraphs,
             section_heading=section_heading,
             max_chunk_chars=self.max_chunk_chars,
             max_chunks_per_page=self.max_chunks_per_page,

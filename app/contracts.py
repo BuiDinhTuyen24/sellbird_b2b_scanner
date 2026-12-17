@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import Any, Literal
 from pydantic import BaseModel, Field
@@ -71,6 +72,35 @@ class CrawlerConfig(BaseModel):
     user_agent: str = "SellbirdB2BTrainingRadar/0.1 (+public-web-research)"
     max_chunk_chars: int = Field(default=4000, ge=200, le=20000)
     max_chunks_per_page: int = Field(default=10, ge=1, le=50)
+
+    @classmethod
+    def from_env(cls) -> CrawlerConfig:
+        """Build CrawlerConfig from environment variables (README Section 6)."""
+        overrides: dict[str, Any] = {}
+        int_map = {
+            "MAX_PAGES_PER_DOMAIN": "max_pages_per_domain",
+            "MAX_DEPTH": "max_depth",
+            "MAX_RETRIES": "max_retries",
+            "MAX_RESPONSE_BYTES": "max_response_bytes",
+            "MAX_CHUNK_CHARS": "max_chunk_chars",
+            "MAX_CHUNKS_PER_PAGE": "max_chunks_per_page",
+        }
+        float_map = {
+            "REQUEST_TIMEOUT_SECONDS": "request_timeout_seconds",
+            "CRAWL_DELAY_SECONDS": "crawl_delay_seconds",
+        }
+        for env_key, field_name in int_map.items():
+            raw = os.getenv(env_key, "").strip()
+            if raw:
+                overrides[field_name] = int(raw)
+        for env_key, field_name in float_map.items():
+            raw = os.getenv(env_key, "").strip()
+            if raw:
+                overrides[field_name] = float(raw)
+        ua = os.getenv("CRAWLER_USER_AGENT", "").strip()
+        if ua:
+            overrides["user_agent"] = ua
+        return cls(**overrides)
 
 
 class CompanyTarget(BaseModel):
