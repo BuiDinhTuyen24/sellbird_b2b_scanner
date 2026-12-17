@@ -112,6 +112,37 @@ Quy định:
 
 - `[!]` **Tuyển & Hải – mapping điểm Topic Fit:** Chốt điều kiện phân biệt mức 20/15/5–10 và cách xử lý TOP07; các ranh giới TOP01/TOP04, TOP02/TOP06 trong T04 chưa chốt phải giữ review. Không tự gán điểm cho một topic đang tranh luận để làm nhãn chuẩn đánh giá.
 
+
+*Quy tắc điểm chốt*
+### 1. Intent Scoring
+
+| Mức đánh giá | Điều kiện | Điểm |
+|---|---|---:|
+| Direct demand | Có nhu cầu tìm kiếm/mua dịch vụ đào tạo bên ngoài | 35 |
+| Internal training | Có nhu cầu đào tạo nhân sự nội bộ rõ ràng | 28 |
+| Trainer recruitment | Tuyển giảng viên/chuyên gia đào tạo | 22 |
+| Workshop | Có hoạt động workshop liên quan Data/AI | 18 |
+| Contextual signal | Có tín hiệu công nghệ gián tiếp | 10 |
+| No demand | Không có nhu cầu đào tạo phù hợp | 0 |
+
+### 2. Topic Fit Scoring
+
+| Mức đánh giá | Điều kiện | Điểm |
+|---|---|---:|
+| Strong fit | Topic phù hợp trực tiếp với nhu cầu | 20 |
+| Partial fit | Có liên quan nhưng chưa rõ trọng tâm | 12 |
+| Weak fit | Chỉ có bối cảnh liên quan | 5 |
+| No fit | Không liên quan đến topic mục tiêu | 0 |
+
+### 3. Evidence Scoring
+
+| Mức đánh giá | Điều kiện | Điểm |
+|---|---|---:|
+| Strong evidence | Bằng chứng rõ ràng, cụ thể, có ngữ cảnh | 20 |
+| Good evidence | Có bằng chứng nhưng thiếu một số chi tiết | 14 |
+| Weak evidence | Bằng chứng gián tiếp, chưa đủ xác nhận | 7 |
+| Invalid evidence | Không có bằng chứng hợp lệ | 0 |
+
 ### 4.3. Chất lượng bằng chứng – 20 điểm
 
 Đánh giá mức độ đáng tin cậy và cụ thể của nội dung được trích xuất.
@@ -159,9 +190,35 @@ Quy định:
 
 **Rà soát của Hải:** Giữ phương án Tuyển đã chốt: tính freshness một lần tại `scored_at`; chạy lại cùng kết quả đã lưu không tự làm mới ngày hoặc điểm. `published_at=null` áp dụng 5 điểm theo baseline, đồng thời giữ rõ trạng thái thiếu ngày; không hiểu 5 điểm là bằng chứng tín hiệu mới. `completed` hoặc `ongoing` mô tả hoạt động theo T03, không được đổi thành nhu cầu mua mới vì freshness cao.
 
-- `[!]` **Tuyển & Phước – quy ước ngày:** Chốt cách tính tuổi theo ngày/múi giờ, ranh giới 30/31, 60/61, 90/91, 180/181 và xử lý ngày đăng tương lai/sai định dạng. Đề xuất ghi lỗi ngày và review, không cho điểm “mới nhất” bằng cách ép tuổi âm về 0; chưa tự coi ngày lỗi là ngày không công bố để cộng 5 điểm.
+- `[x]` **Tuyển & Phước – quy ước ngày:** Chốt cách tính tuổi theo ngày/múi giờ, ranh giới 30/31, 60/61, 90/91, 180/181 và xử lý ngày đăng tương lai/sai định dạng. Đề xuất ghi lỗi ngày và review, không cho điểm “mới nhất” bằng cách ép tuổi âm về 0; chưa tự coi ngày lỗi là ngày không công bố để cộng 5 điểm.
   - **Cập nhật Phước:** Đã bổ sung kiểm tra ngày lịch hợp lệ (`date.fromisoformat`) và chặn ngày đăng tương lai (`> UTC today + 1 ngày` để chừa sai lệch múi giờ UTC+7..UTC+14) trong `_extract_iso_date` (`app/extraction/content_processor.py`). Ngày sai/tương lai hiện trả `None`; giữ `[!]` để Tuyển & Hải chốt quy ước múi giờ (`UTC` hay `UTC+7`), ranh giới 30/31 và việc tách cờ `date_invalid` khỏi `published_at=null`.
+- Quy tắc tính điểm
+### 4. Freshness Scoring
 
+| Tuổi tín hiệu | Điểm |
+|---|---:|
+| 0–7 ngày | 15 |
+| 8–14 ngày | 12 |
+| 15–30 ngày | 9 |
+| 31–45 ngày | 6 |
+| 46–60 ngày | 3 |
+| Trên 60 ngày | 0 |
+
+### 5. Company Fit Scoring
+
+| Mức đánh giá | Điều kiện | Điểm |
+|---|---|---:|
+| Verified | Xác minh được doanh nghiệp Việt Nam hoặc có trụ sở tại Việt Nam | 10 |
+| Partially verified | Có thông tin doanh nghiệp nhưng chưa xác minh đầy đủ | 5 |
+| Unverified | Không đủ bằng chứng xác định doanh nghiệp | 0 |
+
+### Scoring Rules
+
+- Không có ngày đăng đáng tin cậy: Freshness = 0.
+- Ngày đăng trong tương lai: đánh dấu dữ liệu không hợp lệ.
+- Múi giờ chuẩn: `Asia/Ho_Chi_Minh`.
+- Freshness chỉ tính một lần tại `scored_at`, không tự động cập nhật.
+- Company Fit chỉ đánh giá mức độ xác minh doanh nghiệp, không đánh đồng quy mô hoặc ngành nghề với chất lượng lead.
 ### 4.5. Mức độ phù hợp của doanh nghiệp – 10 điểm
 
 Đánh giá mức độ phù hợp của doanh nghiệp với phạm vi đối tượng mà Sellbird hướng tới.
@@ -224,8 +281,18 @@ Các tín hiệu bị loại trừ vẫn cần lưu lại lý do để phục v�
 - **Thiếu dữ liệu/lỗi:** Detection lỗi, chunk chưa xử lý, `partial_truncated`, quote sai, nguồn chưa xác minh hoặc role/qualification chưa rõ cần được phân biệt với loại trừ có căn cứ. Giữ review/errors theo T02; không tự coi là negative và không điền điểm còn thiếu bằng 0 để làm tổng điểm hoàn chỉnh.
 - **Phát hành:** Tín hiệu đang `needs_review` chưa được trình bày như cơ hội đã xác nhận. Nếu cần tính điểm thử để QA thì ghi rõ tính chất thử nghiệm và các đầu vào còn thiếu; điều kiện chuyển sang `ready` và ngưỡng confidence vẫn chờ Tuyển duyệt sau đánh giá.
 - **Độc lập các chiều:** `score_band` không sửa intent, demand_status, role hoặc qualification; confidence không cộng trực tiếp vào tổng điểm. Tín hiệu bối cảnh có điểm cao vẫn là `contextual_signal`.
-- `[!]` **Tuyển – điều kiện geography chưa xác minh:** Mục 4.5 cho 5 hoặc 0–5 điểm khi chưa rõ doanh nghiệp, trong khi mục 6 yêu cầu đáp ứng địa lý. Đề xuất giữ điểm thử/review, chưa phát hành cơ hội đủ điều kiện khi chưa xác minh; cần chốt điểm cụ thể và cổng hợp lệ, không tự coi domain `.vn` là bằng chứng trụ sở.
-- `[!]` **Tuyển – điểm cao với hoạt động cũ/bối cảnh:** Tín hiệu tìm provider quá 180 ngày vẫn có thể đạt `35+20+20+0+10=85`. Cần xác nhận cách hiển thị/đủ điều kiện cho hoạt động lịch sử, `completed` và `contextual_signal`; không tự thêm thời hạn hiệu lực, cap điểm hoặc đổi các trọng số hiện có.
+- `[x]` **Tuyển – điều kiện geography chưa xác minh:** Mục 4.5 cho 5 hoặc 0–5 điểm khi chưa rõ doanh nghiệp, trong khi mục 6 yêu cầu đáp ứng địa lý. Đề xuất giữ điểm thử/review, chưa phát hành cơ hội đủ điều kiện khi chưa xác minh; cần chốt điểm cụ thể và cổng hợp lệ, không tự coi domain `.vn` là bằng chứng trụ sở.
+1. verified: Doanh nghiệp được xác minh tại Việt Nam → đủ điều kiện chấm điểm bình thường.
+2. partially_verified: Có dấu hiệu doanh nghiệp Việt Nam nhưng chưa đủ bằng chứng → vẫn chấm điểm, nhưng đánh dấu cần review.
+3. unverified: Không đủ thông tin xác định doanh nghiệp có thuộc phạm vi Việt Nam hay không → vẫn lưu dữ liệu, nhưng không đưa vào nhóm lead đủ điều kiện.
+4. excluded: Xác định doanh nghiệp không thuộc phạm vi Việt Nam → loại khỏi tập lead.
+- `[x]` **Tuyển – điểm cao với hoạt động cũ/bối cảnh:** Tín hiệu tìm provider quá 180 ngày vẫn có thể đạt `35+20+20+0+10=85`. Cần xác nhận cách hiển thị/đủ điều kiện cho hoạt động lịch sử, `completed` và `contextual_signal`; không tự thêm thời hạn hiệu lực, cap điểm hoặc đổi các trọng số hiện có.
+1. direct_demand: Chấm điểm theo thang 100 bình thường.
+2. potential_demand: Chấm điểm theo thang 100 bình thường.
+3. contextual_signal: Vẫn chấm điểm để phục vụ phân tích, nhưng tổng điểm cuối cùng không vượt quá 39.
+4. excluded: Không chấm điểm và không đưa vào danh sách lead.
+5. Không dùng điểm số để thay đổi qualification; qualification phải dựa trên bằng chứng và quy tắc T03.
+
 
 ## 7. Chấm điểm nhiều tín hiệu trên cùng một doanh nghiệp
 
@@ -423,9 +490,9 @@ Các nội dung dưới đây là đề xuất ban đầu, cần được nhóm 
 
 **Các điểm `[!]` Hải ghi nhận trong T05:**
 
-1. `[!]` **(Mục 4.1–4.2 – Tuyển)** Chọn điểm cụ thể trong các khoảng, mapping Topic Fit và các ca role/qualification/topic chưa chốt tại T03/T04.
-2. `[!]` **(Mục 4.4 – Tuyển & Phước)** Quy ước tính tuổi theo ngày/múi giờ và xử lý ngày sai/tương lai.
-3. `[!]` **(Mục 6.1 – Tuyển)** Điểm và điều kiện hợp lệ khi geography chưa xác minh; cách xử lý điểm cao của tín hiệu cũ/bối cảnh.
+1. `[x]` **(Mục 4.1–4.2 – Tuyển)** Chọn điểm cụ thể trong các khoảng, mapping Topic Fit và các ca role/qualification/topic chưa chốt tại T03/T04.
+2. `[x]` **(Mục 4.4 – Tuyển & Phước)** Quy ước tính tuổi theo ngày/múi giờ và xử lý ngày sai/tương lai.
+3. `[x]` **(Mục 6.1 – Tuyển)** Điểm và điều kiện hợp lệ khi geography chưa xác minh; cách xử lý điểm cao của tín hiệu cũ/bối cảnh.
 4. `[!]` **(Mục 8.2 – Dũng & Phước)** Lưu điểm thành phần, null/review, explanation, phiên bản đầu vào và lịch sử re-score.
 5. `[!]` **(Mục 9.1 – Hải & Tuyển)** Hoàn thiện tập thực tế, đo chất lượng và phê duyệt trọng số/ngưỡng sau thử nghiệm.
 
