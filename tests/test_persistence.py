@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import json
 import tempfile
@@ -22,6 +23,7 @@ from app.contracts import (
 )
 from app.crawling.crawler import WebsiteCrawler
 from app.discovery.verifier import DiscoveredCompany, build_company_id
+from app.detection import RulesPageDetector
 from app.persistence import (
     SupabaseCheckpointStore,
     SupabasePersistenceError,
@@ -34,6 +36,8 @@ class _FakePostgREST:
     """In-memory mock of Supabase PostgREST (/rest/v1/<table>) supporting upsert + eq filters."""
 
     def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+        self.fail_rpc_after_signals: int | None = None
         self.tables: dict[str, list[dict]] = {
             "companies": [],
             "website_pages": [],
@@ -49,6 +53,7 @@ class _FakePostgREST:
         return None
 
     def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
         if request.headers.get("apikey") != "test-service-key":
             return httpx.Response(401, text="Invalid API key")
 
@@ -56,12 +61,14 @@ class _FakePostgREST:
         if not path.startswith("/rest/v1/"):
             return httpx.Response(404, text="Not found")
         table = path.split("/rest/v1/", 1)[1]
-        if table not in self.tables:
+        if table == "rpc/persist_detection_checkpoint" and request.method == "POST":
+            return self._checkpoint_rpc(json.loads(request.content))
+        if table not in self.tables and table != "current_training_signals":
             return httpx.Response(404, text=f"Unknown table {table}")
 
         query = parse_qs(request.url.query.decode("utf-8"))
         if request.method == "GET":
-            rows = list(self.tables[table])
+            rows = self._current_signals() if table == "current_training_signals" else list(self.tables[table])
             for key, values in query.items():
                 if key in ("select", "limit", "order"):
                     continue
@@ -98,14 +105,20 @@ class _FakePostgREST:
 
         if request.method == "PATCH":
             patch_data = json.loads(request.content.decode("utf-8"))
+            updated = []
             for idx, r in enumerate(self.tables[table]):
                 match = True
                 for key, values in query.items():
                     val = values[0]
                     if val.startswith("eq.") and str(r.get(key)) != val[3:]:
                         match = False
+                    if val == "is.null" and r.get(key) is not None:
+                        match = False
                 if match:
                     self.tables[table][idx] = {**r, **patch_data}
+                    updated.append(self.tables[table][idx])
+            if "return=representation" in request.headers.get("Prefer", ""):
+                return httpx.Response(200, json=updated)
             return httpx.Response(204)
 
         if request.method == "DELETE":
@@ -123,6 +136,45 @@ class _FakePostgREST:
             return httpx.Response(204, headers={"x-deleted": str(before - len(kept))})
 
         return httpx.Response(405)
+
+    def _current_signals(self):
+        rows = []
+        for signal in self.tables["training_signals"]:
+            for page in self.tables["website_pages"]:
+                if (page["page_id"] != signal["page_id"] or page["company_id"] != signal["company_id"]
+                        or page["processing_status"] != "classified"
+                        or any(signal.get(k) != page.get(k) for k in ("content_hash", "processing_key", "detection_version"))):
+                    continue
+                if any(all(item.get(k) == signal.get(k) for k in (
+                        "intent", "evidence_text", "evidence_start", "evidence_end"))
+                       for item in (page.get("detection_output") or {}).get("signals", [])):
+                    rows.append(signal)
+        return rows
+
+    def _checkpoint_rpc(self, payload):
+        """Model the RPC's all-or-nothing contract; does not execute PostgreSQL."""
+        before = copy.deepcopy(self.tables)
+        try:
+            page, signals = payload["p_page"], payload["p_signals"]
+            idx = self._find_conflict("website_pages", ["company_id", "canonical_url"], page)
+            if idx is not None and self.tables["website_pages"][idx]["page_id"] != page["page_id"]:
+                raise ValueError("Page identity mismatch")
+            if idx is None:
+                self.tables["website_pages"].append(page)
+            else:
+                self.tables["website_pages"][idx] = {**self.tables["website_pages"][idx], **page}
+            for i, signal in enumerate(signals):
+                if i == self.fail_rpc_after_signals:
+                    raise ValueError("Injected RPC signal failure")
+                idx = self._find_conflict("training_signals", ["company_id", "page_id", "intent", "evidence_hash"], signal)
+                if idx is None:
+                    self.tables["training_signals"].append(signal)
+                else:
+                    self.tables["training_signals"][idx] = {**self.tables["training_signals"][idx], **signal}
+            return httpx.Response(200, json={"page_id":page["page_id"], "signals_written":len(signals)})
+        except ValueError:
+            self.tables = before
+            return httpx.Response(500, text="Injected private database diagnostic")
 
 
 SAMPLE_HTML = """<!DOCTYPE html>
@@ -230,10 +282,11 @@ class TestSupabasePersistence(unittest.TestCase):
         self.assertEqual(read_res.processing_key, "pk_abc123")
 
         # Save ProcessedPage with validated signal -> persists website_pages + training_signals (evidence_text)
-        quote = "Công ty ABC đang tìm kiếm đơn vị đào tạo bên ngoài Power BI"
+        quote = "Công ty ABC đang tìm kiếm đơn vị đào tạo bên ngoài Power BI cho nhân viên."
         page = ProcessedPage(
             page_id="pg_001",
             company_id=target.company_id,
+            publisher_name=target.company_name,
             canonical_url="https://abc.vn/tin-tuc/dao-tao",
             page_title="Đào tạo Power BI",
             clean_text=quote,
@@ -242,31 +295,8 @@ class TestSupabasePersistence(unittest.TestCase):
             processing_status="classified",
             detection_version="rules-v1",
             processing_key="pk_abc123",
-            detection_output={
-                "schema_version": "detection-output-v2",
-                "detection_version": "rules-v1",
-                "signals": [
-                    {
-                        "intent": "looking_for_provider",
-                        "demand_status": "confirmed",
-                        "business_role": "buyer",
-                        "qualification": "direct_demand",
-                        "topics": ["TOP03"],
-                        "evidence_text": quote,
-                        "evidence_start": 0,
-                        "evidence_end": len(quote),
-                        "chunk_indexes": [0],
-                        "evidence_validated": True,
-                        "classification_source": "rules",
-                        "confidence": None,
-                        "confidence_method": "not_calibrated",
-                        "review_status": "needs_review",
-                        "review_reasons": ["threshold_unapproved"],
-                        "reason": "Direct external training request",
-                    }
-                ],
-            },
         )
+        page.detection_output = RulesPageDetector(detection_version="rules-v1")(page)
         store.set_active_scan_run("run_test_1")
         store.save_processed_page(page)
         # Re-saving same page must be idempotent (no duplicate page or signal)

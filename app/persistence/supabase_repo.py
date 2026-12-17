@@ -22,7 +22,8 @@ from app.contracts import (
     utc_now,
 )
 from app.crawling.upstream_adapter import normalize_domain
-from app.detection.validation import compute_chunk_layout_hash
+from app.detection.validation import compute_chunk_layout_hash, validate_detection_output
+from app.scoring.engine import scoring_fields, validate_page_scores
 from app.discovery.verifier import DiscoveredCompany
 
 
@@ -139,19 +140,18 @@ class SupabaseRepository:
                 timeout=self.timeout_seconds,
             )
         except httpx.HTTPError as exc:
-            raise SupabasePersistenceError(f"Supabase {method} {table} network error: {exc}") from exc
+            raise SupabasePersistenceError(f"Supabase {method} {table} network error") from exc
 
         if resp.status_code >= 400:
-            snippet = (resp.text or "")[:300]
             raise SupabasePersistenceError(
-                f"Supabase {method} {table} failed with HTTP {resp.status_code}: {snippet}"
+                f"Supabase {method} {table} failed with HTTP {resp.status_code}"
             )
         if not resp.content:
             return None
         try:
             return resp.json()
-        except ValueError:
-            return None
+        except ValueError as exc:
+            raise SupabasePersistenceError(f"Supabase {method} {table} returned invalid JSON") from exc
 
     def set_active_scan_run(self, scan_run_id: str | None) -> None:
         """Bind active scan_run_id so save_processed_page links training_signals to the run."""
@@ -160,11 +160,14 @@ class SupabaseRepository:
     # ── Health & Connectivity ────────────────────────────────────────────────
 
     def health_check(self) -> dict[str, bool]:
-        """Verify Supabase connectivity and existence of all 5 required tables."""
+        """Verify five tables and the scoring migration's columns/current view."""
         status: dict[str, bool] = {}
         for table in REQUIRED_TABLES:
-            self._request("GET", table, params={"select": "*", "limit": "0"})
+            columns = ("scoring_output" if table == "website_pages" else
+                       "content_hash,processing_key" if table == "training_signals" else "*")
+            self._request("GET", table, params={"select": columns, "limit": "0"})
             status[table] = True
+        self._request("GET", "current_training_signals", params={"select": "signal_id", "limit": "0"})
         return status
 
     # ── 1. companies ─────────────────────────────────────────────────────────
@@ -178,7 +181,7 @@ class SupabaseRepository:
             "company_name": domain,
             "normalized_domain": domain,
             "official_url": f"https://{domain}",
-            "verification_status": "verified",
+            "verification_status": "unverified",
             "updated_at": utc_now().isoformat(),
         }
         self._request(
@@ -261,7 +264,7 @@ class SupabaseRepository:
             params={
                 "select": (
                     "company_id,canonical_url,content_hash,detection_version,"
-                    "processing_status,chunk_layout_hash,detection_output,processing_key"
+                    "processing_status,chunk_layout_hash,detection_output,scoring_output,processing_key"
                 ),
                 "company_id": f"eq.{company_id}",
                 "canonical_url": f"eq.{canonical_url}",
@@ -279,6 +282,7 @@ class SupabaseRepository:
             processing_status=row.get("processing_status") or "processed",
             chunk_layout_hash=row.get("chunk_layout_hash"),
             detection_output=row.get("detection_output"),
+            scoring_output=row.get("scoring_output"),
             processing_key=row.get("processing_key"),
         )
 
@@ -298,8 +302,13 @@ class SupabaseRepository:
     def save_processed_page(
         self, page: ProcessedPage, *, scan_run_id: str | None = None
     ) -> None:
-        """Upsert ProcessedPage + checkpoint metadata into website_pages and persist signals."""
+        """Atomically persist page, scores and signals using migration 003 RPC."""
+        self._validate_page_for_storage(page)
+        run_id = scan_run_id or self._active_scan_run_id
+        signal_payloads = self._training_signal_payloads(page, scan_run_id=run_id)
         self._ensure_company_parent(page.company_id, page.canonical_url)
+        if run_id and signal_payloads:
+            self._ensure_scan_run_parent(run_id, processing_key=page.processing_key)
         chunk_layout_hash = compute_chunk_layout_hash(page)
         payload = {
             "page_id": page.page_id,
@@ -307,7 +316,7 @@ class SupabaseRepository:
             "url": page.canonical_url,
             "canonical_url": page.canonical_url,
             "page_title": _sanitize_pg_text(page.page_title),
-            "clean_text": _sanitize_pg_text(page.clean_text),
+            "clean_text": page.clean_text,
             "section_heading": _sanitize_pg_text(page.section_heading) if page.section_heading else None,
             "content_hash": page.content_hash,
             "chunk_layout_hash": chunk_layout_hash,
@@ -322,30 +331,43 @@ class SupabaseRepository:
             "processing_status": page.processing_status,
             "detection_version": page.detection_version,
             "processing_key": page.processing_key,
-            "detection_output": _sanitize_pg_json(page.detection_output),
+            "detection_output": page.detection_output,
+            "scoring_output": page.scoring_output,
             "discovered_attachments": _sanitize_pg_json(
                 [a.model_dump(mode="json") for a in page.discovered_attachments]
             ),
             "updated_at": utc_now().isoformat(),
         }
-        rows = self._request(
-            "POST",
-            "website_pages",
-            params={"on_conflict": "company_id,canonical_url"},
-            json_body=payload,
-            prefer="resolution=merge-duplicates,return=representation",
-        )
-        saved_page_id = (
-            rows[0].get("page_id", page.page_id) if isinstance(rows, list) and rows else page.page_id
-        )
+        acknowledged = self._request("POST", "rpc/persist_detection_checkpoint",
+            json_body={"p_page": payload, "p_signals": signal_payloads})
+        if (not isinstance(acknowledged, dict) or acknowledged.get("page_id") != page.page_id
+                or acknowledged.get("signals_written") != len(signal_payloads)):
+            raise SupabasePersistenceError("Atomic checkpoint write was not acknowledged")
 
-        # Persist validated training signals whenever present in detection_output
-        if isinstance(page.detection_output, dict) and page.detection_output.get("signals"):
-            self.upsert_training_signals(
-                page,
-                scan_run_id=scan_run_id or self._active_scan_run_id,
-                page_id_override=saved_page_id,
-            )
+    @staticmethod
+    def _validate_page_for_storage(page: ProcessedPage) -> None:
+        """Reject data corruption before any request, without rewriting evidence."""
+        grounded = {"page_id": page.page_id, "company_id": page.company_id,
+                    "canonical_url": page.canonical_url, "clean_text": page.clean_text,
+                    "detection_output": page.detection_output, "scoring_output": page.scoring_output,
+                    "processing_key": page.processing_key}
+        if _sanitize_pg_json(grounded) != grounded:
+            raise SupabasePersistenceError("Grounded source contains PostgreSQL-incompatible NUL characters")
+        try:
+            if page.detection_output is not None:
+                output = validate_detection_output(page.detection_output, page,
+                    expected_detection_version=page.detection_version)
+                if output.processing_status != page.processing_status:
+                    raise ValueError("Page and Detection statuses disagree")
+                identities = [(signal.intent, compute_evidence_hash(signal.evidence_text)) for signal in output.signals]
+                if len(identities) != len(set(identities)):
+                    raise ValueError("Distinct observations collide with current SQL signal identity")
+            elif page.processing_status in ("classified", "skipped_unchanged"):
+                raise ValueError("Classified pages require Detection output")
+            if page.scoring_output is not None:
+                validate_page_scores(page.scoring_output, page)
+        except ValueError as exc:
+            raise SupabasePersistenceError("Page Detection/Scoring validation failed") from exc
 
     # ── 3. scan_runs ─────────────────────────────────────────────────────────
 
@@ -503,7 +525,17 @@ class SupabaseRepository:
         scan_run_id: str | None = None,
         page_id_override: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Extract validated signals from ProcessedPage.detection_output and upsert idempotently."""
+        """Compatibility entrypoint: signal writes also commit the matching checkpoint."""
+        if page_id_override is not None and page_id_override != page.page_id:
+            raise SupabasePersistenceError("Page identity conflict requires migration review")
+        self.save_processed_page(page, scan_run_id=scan_run_id)
+        return self._training_signal_payloads(page, scan_run_id=scan_run_id or self._active_scan_run_id)
+
+    def _training_signal_payloads(
+        self, page: ProcessedPage, *, scan_run_id: str | None,
+    ) -> list[dict[str, Any]]:
+        """Build bound SQL rows without altering Detection output or making requests."""
+        self._validate_page_for_storage(page)
         output = page.detection_output
         if not isinstance(output, dict):
             return []
@@ -511,26 +543,21 @@ class SupabaseRepository:
         if not isinstance(raw_signals, list) or not raw_signals:
             return []
 
-        effective_page_id = page_id_override or page.page_id
-        effective_run_id = scan_run_id or self._active_scan_run_id
-        if effective_run_id:
-            self._ensure_scan_run_parent(effective_run_id, processing_key=page.processing_key)
-
         saved_rows: list[dict[str, Any]] = []
-        for sig in raw_signals:
+        for signal_index, sig in enumerate(raw_signals):
             if not isinstance(sig, dict):
                 continue
-            evidence_text = (sig.get("evidence_text") or sig.get("evidence_quote") or "").strip()
+            evidence_text = sig["evidence_text"]
             intent = (sig.get("intent") or "").strip()
             if not evidence_text or not intent:
                 continue
             evidence_hash = compute_evidence_hash(evidence_text)
-            signal_id = build_signal_id(page.company_id, effective_page_id, intent, evidence_hash)
+            signal_id = build_signal_id(page.company_id, page.page_id, intent, evidence_hash)
             payload = {
                 "signal_id": signal_id,
                 "company_id": page.company_id,
-                "page_id": effective_page_id,
-                "scan_run_id": effective_run_id,
+                "page_id": page.page_id,
+                "scan_run_id": scan_run_id,
                 "intent": intent,
                 "demand_status": sig.get("demand_status") or "unknown",
                 "business_role": sig.get("business_role") or "unknown",
@@ -548,21 +575,18 @@ class SupabaseRepository:
                 "review_status": sig.get("review_status") or "needs_review",
                 "review_reasons": sig.get("review_reasons") or [],
                 "reason": sig.get("reason"),
-                "score": sig.get("score"),
-                "score_band": sig.get("score_band"),
-                "score_components": sig.get("score_components") or {},
+                "score": None,
+                "score_band": None,
+                "score_components": {},
                 "detection_version": output.get("detection_version") or page.detection_version,
+                "content_hash": page.content_hash,
+                "processing_key": page.processing_key,
                 "rule_version": sig.get("rule_version") or output.get("detection_version"),
-                "score_explanation": sig.get("score_explanation") or {},
+                "score_explanation": {},
             }
-            rows = self._request(
-                "POST",
-                "training_signals",
-                params={"on_conflict": "company_id,page_id,intent,evidence_hash"},
-                json_body=payload,
-                prefer="resolution=merge-duplicates,return=representation",
-            )
-            saved_rows.append(rows[0] if isinstance(rows, list) and rows else payload)
+            if page.scoring_output is not None:
+                payload.update(scoring_fields(page, signal_index))
+            saved_rows.append(payload)
 
         return saved_rows
 
@@ -572,13 +596,14 @@ class SupabaseRepository:
         company_id: str | None = None,
         review_status: str | None = None,
         limit: int = 100,
+        current_only: bool = True,
     ) -> list[dict[str, Any]]:
         params: dict[str, str] = {"select": "*", "order": "detected_at.desc", "limit": str(limit)}
         if company_id:
             params["company_id"] = f"eq.{company_id}"
         if review_status:
             params["review_status"] = f"eq.{review_status}"
-        rows = self._request("GET", "training_signals", params=params)
+        rows = self._request("GET", "current_training_signals" if current_only else "training_signals", params=params)
         return rows if isinstance(rows, list) else []
 
 

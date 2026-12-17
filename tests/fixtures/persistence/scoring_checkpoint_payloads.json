@@ -1,0 +1,530 @@
+{
+  "base": {
+    "p_page": {
+      "page_id": "page-1",
+      "company_id": "c1",
+      "url": "https://example.com/news",
+      "canonical_url": "https://example.com/news",
+      "page_title": "",
+      "clean_text": "Chúng tôi tìm đối tác bên ngoài đào tạo AI cho nhân viên.",
+      "section_heading": null,
+      "content_hash": "a42055192b3506d61daa03ea8ca44bf174d80bd65c5d2229b58b079095ce164f",
+      "chunk_layout_hash": "ee07eeaaaa728182c4d4140c76603193ff147d6398a06585642cb2a262407e32",
+      "page_type": "other",
+      "language": "unknown",
+      "published_at": null,
+      "fetched_at": "2026-12-17T16:04:26.294583+00:00",
+      "crawl_status": "ok",
+      "low_context": false,
+      "truncated": false,
+      "unprocessed_char_count": 0,
+      "processing_status": "classified",
+      "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+      "processing_key": "scope-and-config-v1",
+      "detection_output": {
+        "schema_version": "detection-output-v2",
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "source_url": "https://example.com/news",
+        "content_hash": "a42055192b3506d61daa03ea8ca44bf174d80bd65c5d2229b58b079095ce164f",
+        "processing_status": "classified",
+        "truncated": false,
+        "unprocessed_char_count": 0,
+        "chunk_results": [
+          {
+            "chunk_index": 0,
+            "processing_status": "classified",
+            "error_code": null
+          }
+        ],
+        "signals": [
+          {
+            "intent": "looking_for_provider",
+            "demand_status": "confirmed",
+            "business_role": "buyer",
+            "qualification": "direct_demand",
+            "topics": [
+              "TOP04"
+            ],
+            "evidence_text": "Chúng tôi tìm đối tác bên ngoài đào tạo AI cho nhân viên.",
+            "evidence_start": 0,
+            "evidence_end": 57,
+            "chunk_indexes": [
+              0
+            ],
+            "evidence_validated": true,
+            "classification_source": "rules",
+            "confidence": null,
+            "confidence_method": "not_calibrated",
+            "review_status": "needs_review",
+            "review_reasons": [
+              "confidence_not_calibrated"
+            ],
+            "reason": "training-demand-rules-v3: explicit publisher-attributed activity; looking_for_provider."
+          }
+        ],
+        "errors": [],
+        "chunk_layout_hash": "ee07eeaaaa728182c4d4140c76603193ff147d6398a06585642cb2a262407e32",
+        "chunk_reviews": [],
+        "processing_key": "scope-and-config-v1"
+      },
+      "scoring_output": {
+        "schema_version": "scoring-output-v1",
+        "scoring_version": "t05-approved-20261217-v1.0f2fd3476512598d8d6e37d726d871ff2659a87bdb370cb43dd95853c971f797",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "content_hash": "a42055192b3506d61daa03ea8ca44bf174d80bd65c5d2229b58b079095ce164f",
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "detection_hash": "2b1478188db19d17e2e4035072dc4a997a96c828eed94d967cc9a3b973351e6c",
+        "processing_key": "scope-and-config-v1",
+        "scored_at": "2026-12-17T16:04:26.297514+00:00",
+        "signals": [
+          {
+            "signal_index": 0,
+            "signal_hash": "50dcc6396e14cd3ac968f6c6a7f8a1f0639a5f9e3e294d13f5dded33b1656ba0",
+            "assessment": {
+              "topic_fit": "strong",
+              "evidence_quality": "strong",
+              "company_scope": "unverified",
+              "reason": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+            },
+            "components": {
+              "intent_score": 35,
+              "topic_fit_score": 20,
+              "evidence_quality_score": 20,
+              "freshness_score": 0,
+              "company_fit_score": 0
+            },
+            "subtotal": 75,
+            "total_score": 75,
+            "score_band": "medium",
+            "scoring_status": "needs_review",
+            "exclusion_reason": null,
+            "review_reasons": [
+              "confidence_not_calibrated",
+              "publication_date_unavailable",
+              "detection_not_ready",
+              "company_scope_unverified",
+              "rubric_requires_pic_review"
+            ],
+            "score_explanation": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently. Components={'intent_score': 35, 'topic_fit_score': 20, 'evidence_quality_score': 20, 'freshness_score': 0, 'company_fit_score': 0}; subtotal=75; contextual_cap=none; total=75."
+          }
+        ]
+      },
+      "discovered_attachments": [],
+      "updated_at": "2026-12-17T16:04:26.300087+00:00"
+    },
+    "p_signals": [
+      {
+        "signal_id": "sig_5188803133025d72",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "scan_run_id": null,
+        "intent": "looking_for_provider",
+        "demand_status": "confirmed",
+        "business_role": "buyer",
+        "qualification": "direct_demand",
+        "topics": [
+          "TOP04"
+        ],
+        "evidence_text": "Chúng tôi tìm đối tác bên ngoài đào tạo AI cho nhân viên.",
+        "evidence_hash": "a42055192b3506d61daa03ea8ca44bf174d80bd65c5d2229b58b079095ce164f",
+        "evidence_start": 0,
+        "evidence_end": 57,
+        "chunk_indexes": [
+          0
+        ],
+        "evidence_validated": true,
+        "classification_source": "rules",
+        "confidence": null,
+        "confidence_method": "not_calibrated",
+        "review_status": "needs_review",
+        "review_reasons": [
+          "confidence_not_calibrated"
+        ],
+        "reason": "training-demand-rules-v3: explicit publisher-attributed activity; looking_for_provider.",
+        "score": 75,
+        "score_band": "medium",
+        "score_components": {
+          "intent_score": 35,
+          "topic_fit_score": 20,
+          "evidence_quality_score": 20,
+          "freshness_score": 0,
+          "company_fit_score": 0
+        },
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "content_hash": "a42055192b3506d61daa03ea8ca44bf174d80bd65c5d2229b58b079095ce164f",
+        "processing_key": "scope-and-config-v1",
+        "rule_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "score_explanation": {
+          "scoring_version": "t05-approved-20261217-v1.0f2fd3476512598d8d6e37d726d871ff2659a87bdb370cb43dd95853c971f797",
+          "scored_at": "2026-12-17T16:04:26.297514+00:00",
+          "detection_hash": "2b1478188db19d17e2e4035072dc4a997a96c828eed94d967cc9a3b973351e6c",
+          "signal_hash": "50dcc6396e14cd3ac968f6c6a7f8a1f0639a5f9e3e294d13f5dded33b1656ba0",
+          "scoring_status": "needs_review",
+          "assessment": {
+            "topic_fit": "strong",
+            "evidence_quality": "strong",
+            "company_scope": "unverified",
+            "reason": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+          },
+          "subtotal": 75,
+          "review_reasons": [
+            "confidence_not_calibrated",
+            "publication_date_unavailable",
+            "detection_not_ready",
+            "company_scope_unverified",
+            "rubric_requires_pic_review"
+          ],
+          "exclusion_reason": null,
+          "explanation": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently. Components={'intent_score': 35, 'topic_fit_score': 20, 'evidence_quality_score': 20, 'freshness_score': 0, 'company_fit_score': 0}; subtotal=75; contextual_cap=none; total=75."
+        }
+      }
+    ]
+  },
+  "replacement": {
+    "p_page": {
+      "page_id": "page-1",
+      "company_id": "c1",
+      "url": "https://example.com/news",
+      "canonical_url": "https://example.com/news",
+      "page_title": "",
+      "clean_text": "Chúng tôi tìm đối tác bên ngoài đào tạo AI cho nhân viên.\n\nWe offer AI courses to customers.",
+      "section_heading": null,
+      "content_hash": "ae7dd4f2852d312f496e749574faeaf00c818835381dbe480cd56e58cc1ac9cd",
+      "chunk_layout_hash": "2bef4bfc87b5d7561fb566644cf02dc870ffd66745f5ea14e2ff6e6445b5eb67",
+      "page_type": "other",
+      "language": "unknown",
+      "published_at": null,
+      "fetched_at": "2026-12-17T16:04:26.300691+00:00",
+      "crawl_status": "ok",
+      "low_context": false,
+      "truncated": false,
+      "unprocessed_char_count": 0,
+      "processing_status": "classified",
+      "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+      "processing_key": "new-config",
+      "detection_output": {
+        "schema_version": "detection-output-v2",
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "source_url": "https://example.com/news",
+        "content_hash": "ae7dd4f2852d312f496e749574faeaf00c818835381dbe480cd56e58cc1ac9cd",
+        "processing_status": "classified",
+        "truncated": false,
+        "unprocessed_char_count": 0,
+        "chunk_results": [
+          {
+            "chunk_index": 0,
+            "processing_status": "classified",
+            "error_code": null
+          }
+        ],
+        "signals": [
+          {
+            "intent": "looking_for_provider",
+            "demand_status": "confirmed",
+            "business_role": "buyer",
+            "qualification": "direct_demand",
+            "topics": [
+              "TOP04"
+            ],
+            "evidence_text": "Chúng tôi tìm đối tác bên ngoài đào tạo AI cho nhân viên.",
+            "evidence_start": 0,
+            "evidence_end": 57,
+            "chunk_indexes": [
+              0
+            ],
+            "evidence_validated": true,
+            "classification_source": "rules",
+            "confidence": null,
+            "confidence_method": "not_calibrated",
+            "review_status": "needs_review",
+            "review_reasons": [
+              "confidence_not_calibrated"
+            ],
+            "reason": "training-demand-rules-v3: explicit publisher-attributed activity; looking_for_provider."
+          },
+          {
+            "intent": "not_training_demand",
+            "demand_status": "unknown",
+            "business_role": "provider",
+            "qualification": "excluded",
+            "topics": [
+              "TOP04"
+            ],
+            "evidence_text": "We offer AI courses to customers.",
+            "evidence_start": 59,
+            "evidence_end": 92,
+            "chunk_indexes": [
+              0
+            ],
+            "evidence_validated": true,
+            "classification_source": "rules",
+            "confidence": null,
+            "confidence_method": "not_calibrated",
+            "review_status": "excluded",
+            "review_reasons": [],
+            "reason": "training-demand-rules-v3: explicit publisher-attributed activity; not_training_demand."
+          }
+        ],
+        "errors": [],
+        "chunk_layout_hash": "2bef4bfc87b5d7561fb566644cf02dc870ffd66745f5ea14e2ff6e6445b5eb67",
+        "chunk_reviews": [],
+        "processing_key": "new-config"
+      },
+      "scoring_output": {
+        "schema_version": "scoring-output-v1",
+        "scoring_version": "t05-approved-20261217-v1.0f2fd3476512598d8d6e37d726d871ff2659a87bdb370cb43dd95853c971f797",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "content_hash": "ae7dd4f2852d312f496e749574faeaf00c818835381dbe480cd56e58cc1ac9cd",
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "detection_hash": "20fdfad7a0ac7744021c76dd3e554be4b16973c416c803a63c8778008c9a3102",
+        "processing_key": "new-config",
+        "scored_at": "2026-12-17T16:04:26.301536+00:00",
+        "signals": [
+          {
+            "signal_index": 0,
+            "signal_hash": "50dcc6396e14cd3ac968f6c6a7f8a1f0639a5f9e3e294d13f5dded33b1656ba0",
+            "assessment": {
+              "topic_fit": "strong",
+              "evidence_quality": "strong",
+              "company_scope": "unverified",
+              "reason": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+            },
+            "components": {
+              "intent_score": 35,
+              "topic_fit_score": 20,
+              "evidence_quality_score": 20,
+              "freshness_score": 0,
+              "company_fit_score": 0
+            },
+            "subtotal": 75,
+            "total_score": 75,
+            "score_band": "medium",
+            "scoring_status": "needs_review",
+            "exclusion_reason": null,
+            "review_reasons": [
+              "confidence_not_calibrated",
+              "publication_date_unavailable",
+              "detection_not_ready",
+              "company_scope_unverified",
+              "rubric_requires_pic_review"
+            ],
+            "score_explanation": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently. Components={'intent_score': 35, 'topic_fit_score': 20, 'evidence_quality_score': 20, 'freshness_score': 0, 'company_fit_score': 0}; subtotal=75; contextual_cap=none; total=75."
+          },
+          {
+            "signal_index": 1,
+            "signal_hash": "f58054d316d28b449d364b36a8fbb971b78dfda389ada1ae367dff528572f60f",
+            "assessment": {
+              "topic_fit": "strong",
+              "evidence_quality": "good",
+              "company_scope": "unverified",
+              "reason": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+            },
+            "components": null,
+            "subtotal": null,
+            "total_score": null,
+            "score_band": null,
+            "scoring_status": "excluded",
+            "exclusion_reason": "qualification_excluded",
+            "review_reasons": [],
+            "score_explanation": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+          }
+        ]
+      },
+      "discovered_attachments": [],
+      "updated_at": "2026-12-17T16:04:26.303471+00:00"
+    },
+    "p_signals": [
+      {
+        "signal_id": "sig_5188803133025d72",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "scan_run_id": null,
+        "intent": "looking_for_provider",
+        "demand_status": "confirmed",
+        "business_role": "buyer",
+        "qualification": "direct_demand",
+        "topics": [
+          "TOP04"
+        ],
+        "evidence_text": "Chúng tôi tìm đối tác bên ngoài đào tạo AI cho nhân viên.",
+        "evidence_hash": "a42055192b3506d61daa03ea8ca44bf174d80bd65c5d2229b58b079095ce164f",
+        "evidence_start": 0,
+        "evidence_end": 57,
+        "chunk_indexes": [
+          0
+        ],
+        "evidence_validated": true,
+        "classification_source": "rules",
+        "confidence": null,
+        "confidence_method": "not_calibrated",
+        "review_status": "needs_review",
+        "review_reasons": [
+          "confidence_not_calibrated"
+        ],
+        "reason": "training-demand-rules-v3: explicit publisher-attributed activity; looking_for_provider.",
+        "score": 75,
+        "score_band": "medium",
+        "score_components": {
+          "intent_score": 35,
+          "topic_fit_score": 20,
+          "evidence_quality_score": 20,
+          "freshness_score": 0,
+          "company_fit_score": 0
+        },
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "content_hash": "ae7dd4f2852d312f496e749574faeaf00c818835381dbe480cd56e58cc1ac9cd",
+        "processing_key": "new-config",
+        "rule_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "score_explanation": {
+          "scoring_version": "t05-approved-20261217-v1.0f2fd3476512598d8d6e37d726d871ff2659a87bdb370cb43dd95853c971f797",
+          "scored_at": "2026-12-17T16:04:26.301536+00:00",
+          "detection_hash": "20fdfad7a0ac7744021c76dd3e554be4b16973c416c803a63c8778008c9a3102",
+          "signal_hash": "50dcc6396e14cd3ac968f6c6a7f8a1f0639a5f9e3e294d13f5dded33b1656ba0",
+          "scoring_status": "needs_review",
+          "assessment": {
+            "topic_fit": "strong",
+            "evidence_quality": "strong",
+            "company_scope": "unverified",
+            "reason": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+          },
+          "subtotal": 75,
+          "review_reasons": [
+            "confidence_not_calibrated",
+            "publication_date_unavailable",
+            "detection_not_ready",
+            "company_scope_unverified",
+            "rubric_requires_pic_review"
+          ],
+          "exclusion_reason": null,
+          "explanation": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently. Components={'intent_score': 35, 'topic_fit_score': 20, 'evidence_quality_score': 20, 'freshness_score': 0, 'company_fit_score': 0}; subtotal=75; contextual_cap=none; total=75."
+        }
+      },
+      {
+        "signal_id": "sig_e2440d0bb1ddd9e0",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "scan_run_id": null,
+        "intent": "not_training_demand",
+        "demand_status": "unknown",
+        "business_role": "provider",
+        "qualification": "excluded",
+        "topics": [
+          "TOP04"
+        ],
+        "evidence_text": "We offer AI courses to customers.",
+        "evidence_hash": "a94e91c03b0e6ac4b4d1d76f01e89c47be1c2495d15fc0034abc9ca8ae6e5fb3",
+        "evidence_start": 59,
+        "evidence_end": 92,
+        "chunk_indexes": [
+          0
+        ],
+        "evidence_validated": true,
+        "classification_source": "rules",
+        "confidence": null,
+        "confidence_method": "not_calibrated",
+        "review_status": "excluded",
+        "review_reasons": [],
+        "reason": "training-demand-rules-v3: explicit publisher-attributed activity; not_training_demand.",
+        "score": null,
+        "score_band": null,
+        "score_components": {},
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "content_hash": "ae7dd4f2852d312f496e749574faeaf00c818835381dbe480cd56e58cc1ac9cd",
+        "processing_key": "new-config",
+        "rule_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "score_explanation": {
+          "scoring_version": "t05-approved-20261217-v1.0f2fd3476512598d8d6e37d726d871ff2659a87bdb370cb43dd95853c971f797",
+          "scored_at": "2026-12-17T16:04:26.301536+00:00",
+          "detection_hash": "20fdfad7a0ac7744021c76dd3e554be4b16973c416c803a63c8778008c9a3102",
+          "signal_hash": "f58054d316d28b449d364b36a8fbb971b78dfda389ada1ae367dff528572f60f",
+          "scoring_status": "excluded",
+          "assessment": {
+            "topic_fit": "strong",
+            "evidence_quality": "good",
+            "company_scope": "unverified",
+            "reason": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+          },
+          "subtotal": null,
+          "review_reasons": [],
+          "exclusion_reason": "qualification_excluded",
+          "explanation": "Rules QA rubric: literal grounded evidence, explicit topic indicators; company scope supplied independently."
+        }
+      }
+    ]
+  },
+  "empty": {
+    "p_page": {
+      "page_id": "page-1",
+      "company_id": "c1",
+      "url": "https://example.com/news",
+      "canonical_url": "https://example.com/news",
+      "page_title": "",
+      "clean_text": "General company information without a training activity.",
+      "section_heading": null,
+      "content_hash": "28ede0bcf3b491732ebad49b142f2b81018079236c31770ece103a4f304e4ca1",
+      "chunk_layout_hash": "d0734b7bc225b24169a60693acc781134e2999af990eea9021f2a5f43eb173c8",
+      "page_type": "other",
+      "language": "unknown",
+      "published_at": null,
+      "fetched_at": "2026-12-17T16:04:26.304086+00:00",
+      "crawl_status": "ok",
+      "low_context": false,
+      "truncated": false,
+      "unprocessed_char_count": 0,
+      "processing_status": "classified",
+      "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+      "processing_key": "scope-and-config-v1",
+      "detection_output": {
+        "schema_version": "detection-output-v2",
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "source_url": "https://example.com/news",
+        "content_hash": "28ede0bcf3b491732ebad49b142f2b81018079236c31770ece103a4f304e4ca1",
+        "processing_status": "classified",
+        "truncated": false,
+        "unprocessed_char_count": 0,
+        "chunk_results": [
+          {
+            "chunk_index": 0,
+            "processing_status": "classified",
+            "error_code": null
+          }
+        ],
+        "signals": [],
+        "errors": [],
+        "chunk_layout_hash": "d0734b7bc225b24169a60693acc781134e2999af990eea9021f2a5f43eb173c8",
+        "chunk_reviews": [
+          {
+            "chunk_index": 0,
+            "review_reasons": [
+              "publisher_role_not_explicit:chars=0-56"
+            ]
+          }
+        ],
+        "processing_key": "scope-and-config-v1"
+      },
+      "scoring_output": {
+        "schema_version": "scoring-output-v1",
+        "scoring_version": "t05-approved-20261217-v1.0f2fd3476512598d8d6e37d726d871ff2659a87bdb370cb43dd95853c971f797",
+        "company_id": "c1",
+        "page_id": "page-1",
+        "content_hash": "28ede0bcf3b491732ebad49b142f2b81018079236c31770ece103a4f304e4ca1",
+        "detection_version": "taxonomy-v1.topic-v1.training-demand-rules-v3.training-demand-chunk-v2.schema-v2.model-none.confidence-v0.chunk-v1",
+        "detection_hash": "e56cc8709b2993aeadf9715a553e549fbd028f55f83addeb6a6c145be95467c1",
+        "processing_key": "scope-and-config-v1",
+        "scored_at": "2026-12-17T16:04:26.304352+00:00",
+        "signals": []
+      },
+      "discovered_attachments": [],
+      "updated_at": "2026-12-17T16:04:26.304807+00:00"
+    },
+    "p_signals": []
+  }
+}
