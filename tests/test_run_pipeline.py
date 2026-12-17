@@ -151,6 +151,7 @@ class TestRunPipelineCLI(unittest.TestCase):
                 self.assertIn("SUPABASE_URL", str(ctx.exception))
 
     def test_discovery_mode_and_max_pages_cap(self) -> None:
+        import httpx
         from app.discovery.serper import SearchResultItem
 
         class _FakeProvider:
@@ -160,20 +161,30 @@ class TestRunPipelineCLI(unittest.TestCase):
                     SearchResultItem(title="TopCV", link="https://www.topcv.vn/abc", query=query, industry=industry),
                 ]
 
+        def _verify_handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/html; charset=utf-8"},
+                text="<html><head><title>ABC Corp - Trang chủ</title></head><body><h1>ABC Corp</h1></body></html>",
+            )
+
         crawler = _StubCrawler({"abc.vn": []})
         with tempfile.TemporaryDirectory() as tmpdir:
-            summary, pages, exit_code = asyncio.run(
-                run_pipeline(
-                    mode="discovery",
-                    max_companies=99,  # must cap at 30
-                    max_pages=50,      # must cap at 15
-                    enable_detection=False,
-                    enable_scoring=False,
-                    output_dir=tmpdir,
-                    crawler=crawler,
-                    discovery_provider=_FakeProvider(),
-                )
-            )
+            async def _exec():
+                async with httpx.AsyncClient(transport=httpx.MockTransport(_verify_handler)) as verify_client:
+                    return await run_pipeline(
+                        mode="discovery",
+                        max_companies=99,  # must cap at 30
+                        max_pages=50,      # must cap at 15
+                        enable_detection=False,
+                        enable_scoring=False,
+                        output_dir=tmpdir,
+                        crawler=crawler,
+                        discovery_provider=_FakeProvider(),
+                        discovery_http_client=verify_client,
+                    )
+
+            summary, pages, exit_code = asyncio.run(_exec())
             self.assertEqual(exit_code, 0)
             self.assertEqual(summary.companies_attempted, 1)
             self.assertEqual(summary.companies_succeeded, 1)

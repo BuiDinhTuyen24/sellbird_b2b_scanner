@@ -187,6 +187,7 @@ async def run_pipeline(
     checkpoint_store: CheckpointStore | None = None,
     crawler: WebsiteCrawler | None = None,
     discovery_provider: Any | None = None,
+    discovery_http_client: Any | None = None,
 ) -> tuple[RunSummary, list[ProcessedPage], int]:
     """Execute the full MVP pipeline and write summary/pages/log artifacts."""
     out_path = Path(output_dir)
@@ -210,6 +211,7 @@ async def run_pipeline(
             checkpoint_store=checkpoint_store,
             crawler=crawler,
             discovery_provider=discovery_provider,
+            discovery_http_client=discovery_http_client,
         )
     finally:
         _close_logger(logger)
@@ -233,6 +235,7 @@ async def _run_pipeline_with_logger(
     checkpoint_store: CheckpointStore | None,
     crawler: WebsiteCrawler | None,
     discovery_provider: Any | None,
+    discovery_http_client: Any | None = None,
 ) -> tuple[RunSummary, list[ProcessedPage], int]:
 
     capped_companies = max(1, min(max_companies, DEFAULT_MAX_COMPANIES))
@@ -250,15 +253,20 @@ async def _run_pipeline_with_logger(
 
     # 1. Discovery
     raw_targets: list[CompanyTarget] = []
+    discovered_objects: list[Any] = []
     discovered_meta: list[dict[str, Any]] = []
     if mode == "urls":
         raw_targets = build_targets_from_urls(urls or [], max_companies=capped_companies)
+        discovered_objects = list(raw_targets)
         logger.info("Loaded %d target(s) from explicit URLs", len(raw_targets))
     elif mode == "discovery":
         config = load_queries_config(queries_path)
         config.max_companies_per_run = min(config.max_companies_per_run, capped_companies)
         provider = discovery_provider or SerperSearchProvider()
-        discovered = await discover_and_normalize(provider, config)
+        discovered = await discover_and_normalize(
+            provider, config, http_client=discovery_http_client
+        )
+        discovered_objects = list(discovered)
         raw_targets = [d.target for d in discovered]
         discovered_meta = [d.model_dump(mode="json") for d in discovered]
         logger.info(
@@ -296,6 +304,7 @@ async def _run_pipeline_with_logger(
         return summary, [], 0
 
     # 2. Wire Persistence, Crawler, Detection, and optional Scoring
+    owned_store = checkpoint_store is None
     store = checkpoint_store or _load_optional_supabase_store(use_supabase, logger)
     crawler_cfg = CrawlerConfig.from_env()
     crawler_cfg.max_pages_per_domain = max(1, min(max_pages, DEFAULT_MAX_PAGES_PER_DOMAIN))
@@ -313,15 +322,52 @@ async def _run_pipeline_with_logger(
         on_processed_page=scorer,
     )
 
-    # 3. Execute batch (per-domain fault isolation, retry, checkpoint resume & idempotency)
-    summary, pages = await orchestrator.run_batch(verified_targets, scan_run_id=run_id)
+    try:
+        upsert_companies = getattr(store, "upsert_companies", None)
+        if callable(upsert_companies) and discovered_objects:
+            upsert_companies(discovered_objects)
+
+        set_active_run = getattr(store, "set_active_scan_run", None)
+        if callable(set_active_run):
+            set_active_run(run_id)
+
+        upsert_scan_run = getattr(store, "upsert_scan_run", None)
+        if callable(upsert_scan_run):
+            upsert_scan_run(
+                RunSummary(
+                    scan_run_id=run_id,
+                    status="running",
+                    detection_version=orchestrator.detection_version,
+                    processing_key=orchestrator.processing_key,
+                ),
+                trigger_type="manual",
+            )
+
+        # 3. Execute batch (per-domain fault isolation, retry, checkpoint resume & idempotency)
+        summary, pages = await orchestrator.run_batch(verified_targets, scan_run_id=run_id)
+
+        signals_total = sum(
+            len((p.detection_output or {}).get("signals", []))
+            for p in pages
+            if isinstance(p.detection_output, dict)
+        )
+        if callable(upsert_scan_run):
+            upsert_scan_run(
+                summary,
+                trigger_type="manual",
+                signals_count=signals_total,
+                usage_metadata={
+                    "mode": mode,
+                    "unverified_skipped": unverified_skipped,
+                },
+            )
+    finally:
+        if owned_store:
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
     # 4. Write structured JSON artifacts (never write raw secrets)
-    signals_total = sum(
-        len((p.detection_output or {}).get("signals", []))
-        for p in pages
-        if isinstance(p.detection_output, dict)
-    )
     summary_payload = {
         "scan_run_id": summary.scan_run_id,
         "status": summary.status,
