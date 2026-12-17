@@ -298,7 +298,7 @@ async def _run_pipeline_with_logger(
     # 2. Wire Persistence, Crawler, Detection, and optional Scoring
     store = checkpoint_store or _load_optional_supabase_store(use_supabase, logger)
     crawler_cfg = CrawlerConfig.from_env()
-    crawler_cfg.max_pages_per_domain = max(1, min(max_pages, 50))
+    crawler_cfg.max_pages_per_domain = max(1, min(max_pages, DEFAULT_MAX_PAGES_PER_DOMAIN))
     if delay is not None:
         crawler_cfg.crawl_delay_seconds = max(0.0, delay)
     active_crawler = crawler or WebsiteCrawler(config=crawler_cfg)

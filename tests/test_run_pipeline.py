@@ -150,6 +150,38 @@ class TestRunPipelineCLI(unittest.TestCase):
                     )
                 self.assertIn("SUPABASE_URL", str(ctx.exception))
 
+    def test_discovery_mode_and_max_pages_cap(self) -> None:
+        from app.discovery.serper import SearchResultItem
+
+        class _FakeProvider:
+            async def search(self, query: str, *, num: int = 10, gl: str = "vn", hl: str = "vi", industry: str = "general"):
+                return [
+                    SearchResultItem(title="ABC Corp | Trang chủ", link="https://abc.vn/about", query=query, industry=industry),
+                    SearchResultItem(title="TopCV", link="https://www.topcv.vn/abc", query=query, industry=industry),
+                ]
+
+        crawler = _StubCrawler({"abc.vn": []})
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary, pages, exit_code = asyncio.run(
+                run_pipeline(
+                    mode="discovery",
+                    max_companies=99,  # must cap at 30
+                    max_pages=50,      # must cap at 15
+                    enable_detection=False,
+                    enable_scoring=False,
+                    output_dir=tmpdir,
+                    crawler=crawler,
+                    discovery_provider=_FakeProvider(),
+                )
+            )
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(summary.companies_attempted, 1)
+            self.assertEqual(summary.companies_succeeded, 1)
+            self.assertEqual(len(pages), 0)
+            summary_json = json.loads((Path(tmpdir) / "run_summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary_json["limits"]["max_companies_per_run"], 30)
+            self.assertEqual(summary_json["limits"]["max_pages_per_domain"], 15)
+
 
 if __name__ == "__main__":
     unittest.main()
