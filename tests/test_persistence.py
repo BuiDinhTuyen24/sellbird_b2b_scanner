@@ -96,6 +96,18 @@ class _FakePostgREST:
                 return httpx.Response(201)
             return httpx.Response(201, json=saved)
 
+        if request.method == "PATCH":
+            patch_data = json.loads(request.content.decode("utf-8"))
+            for idx, r in enumerate(self.tables[table]):
+                match = True
+                for key, values in query.items():
+                    val = values[0]
+                    if val.startswith("eq.") and str(r.get(key)) != val[3:]:
+                        match = False
+                if match:
+                    self.tables[table][idx] = {**r, **patch_data}
+            return httpx.Response(204)
+
         if request.method == "DELETE":
             before = len(self.tables[table])
             kept = []

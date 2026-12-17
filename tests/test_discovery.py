@@ -99,6 +99,7 @@ class TestDiscovery(unittest.TestCase):
             SearchResultItem(title="Parked Corp", link="https://parked-co.vn"),
             SearchResultItem(title="Broken Corp", link="https://broken-co.vn"),
             SearchResultItem(title="Unrelated Blog", link="https://random-xyz.vn"),
+            SearchResultItem(title="Công ty XYZ", link="https://congtyabc.vn"),
             SearchResultItem(title="Redirect Junk", link="https://redirect-junk.vn"),
         ]
         candidates = normalize_and_dedup_results(raw_items, max_companies=10)
@@ -135,6 +136,12 @@ class TestDiscovery(unittest.TestCase):
                     headers={"content-type": "text/html"},
                     text="<html><head><title>Welcome to My Personal Cooking Recipes</title></head><body>Hello</body></html>",
                 )
+            if host == "congtyabc.vn":
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "text/html; charset=utf-8"},
+                    text="<html><head><title>Công ty XYZ - Trang chủ</title></head><body>Xin chào</body></html>",
+                )
             if host == "redirect-junk.vn":
                 return httpx.Response(
                     302,
@@ -162,6 +169,8 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(by_domain["broken-co.vn"].verification_reason, "http_status_503")
         self.assertEqual(by_domain["random-xyz.vn"].target.verification_status, "unverified")
         self.assertEqual(by_domain["random-xyz.vn"].verification_reason, "brand_domain_mismatch")
+        self.assertEqual(by_domain["congtyabc.vn"].target.verification_status, "unverified")
+        self.assertEqual(by_domain["congtyabc.vn"].verification_reason, "brand_domain_mismatch")
         self.assertEqual(by_domain["redirect-junk.vn"].target.verification_status, "unverified")
         self.assertEqual(
             by_domain["redirect-junk.vn"].verification_reason,

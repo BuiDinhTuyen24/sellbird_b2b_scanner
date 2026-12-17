@@ -48,6 +48,19 @@ _MULTI_PART_TLDS = (
     ".co.jp",
 )
 
+_GENERIC_BRAND_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "cong", "ty", "co", "phan", "tnhh", "tap", "doan", "tong", "ngan", "hang",
+        "viet", "nam", "vietnam", "trang", "chu", "gioi", "thieu", "tin", "tuc",
+        "lien", "he", "san", "pham", "dich", "vu", "dao", "tao", "tuyen", "dung",
+        "home", "page", "welcome", "official", "site", "website", "company", "corp",
+        "corporation", "group", "holdings", "joint", "stock", "limited", "ltd",
+        "inc", "llc", "solutions", "services", "service", "technology", "tech",
+        "digital", "global", "international", "about", "contact", "news", "blog",
+        "training", "data", "the", "and", "for", "with", "from", "your",
+    }
+)
+
 DEFAULT_VERIFY_USER_AGENT = "SellbirdB2BTrainingRadar/0.1 (+public-web-research)"
 MAX_VERIFY_HTML_BYTES = 512 * 1024
 
@@ -118,26 +131,29 @@ def _extract_og_site_name(html: str) -> str:
 
 
 def _text_matches_brand_domain(text: str, domain: str) -> bool:
-    """Check Vietnamese/English brand match against domain (accent-folded + compact stem)."""
+    """Check Vietnamese/English brand match against domain, ignoring generic VN/EN stopwords."""
     if not text or not domain:
         return False
     folded = fold_accents(text).lower()
-    if name_matches_domain(folded, domain):
-        return True
     label = _domain_brand_label(domain)
     if len(label) < 2:
         return False
-    compact_text = re.sub(r"[^a-z0-9]", "", folded)
-    if label in compact_text:
+
+    all_tokens = re.findall(r"[a-z0-9]+", folded)
+    distinctive = [t for t in all_tokens if t not in _GENERIC_BRAND_STOPWORDS]
+    if not distinctive:
+        return False
+
+    compact_distinctive = "".join(distinctive)
+    if label in compact_distinctive:
         return True
-    tokens = [t for t in re.findall(r"[a-z0-9]+", folded) if len(t) >= 3]
-    if any(t in label for t in tokens):
+    if any(len(t) >= 3 and t in label for t in distinctive):
         return True
-    # Acronym check (e.g. "Vietnam Dairy Products" -> "vdp" or "FPT Corporation" -> "fpt")
-    initials = "".join(t[0] for t in re.findall(r"[a-z0-9]+", folded))
-    if len(label) >= 3 and label in initials:
+    initials = "".join(t[0] for t in distinctive)
+    if len(label) >= 3 and len(initials) >= 3 and label in initials:
         return True
-    return False
+    # Only delegate to upstream name_matches_domain on distinctive tokens (no VN stopword false matches)
+    return name_matches_domain(" ".join(distinctive), domain)
 
 
 def _verify_html_ownership(
@@ -158,7 +174,7 @@ def _verify_html_ownership(
     title = upstream_page_title(html)
 
     # Prefer explicit homepage identity (og:site_name / <title>) matching the domain
-    if site_name:
+    if site_name and _text_matches_brand_domain(site_name, final_domain):
         return True, site_name[:120], "verified_http_and_site_name"
     for label_text in (og_name, title):
         if label_text and _text_matches_brand_domain(label_text, final_domain):

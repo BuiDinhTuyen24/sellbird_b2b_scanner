@@ -39,6 +39,22 @@ class SupabasePersistenceError(RuntimeError):
     """Raised on missing Supabase credentials or PostgREST HTTP failures (never leaks keys)."""
 
 
+def _sanitize_pg_text(value: str | None) -> str:
+    """Strip NUL bytes rejected by PostgreSQL TEXT columns."""
+    return (value or "").replace("\x00", "")
+
+
+def _sanitize_pg_json(value: Any) -> Any:
+    """Recursively strip NUL bytes from JSONB payloads before sending to PostgreSQL."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [_sanitize_pg_json(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _sanitize_pg_json(v) for k, v in value.items()}
+    return value
+
+
 def compute_evidence_hash(evidence_text: str) -> str:
     """Normalized SHA-256 hash of evidence_text for signal deduplication."""
     normalized = " ".join(unicodedata.normalize("NFC", (evidence_text or "")).split())
@@ -290,9 +306,9 @@ class SupabaseRepository:
             "company_id": page.company_id,
             "url": page.canonical_url,
             "canonical_url": page.canonical_url,
-            "page_title": page.page_title,
-            "clean_text": page.clean_text,
-            "section_heading": page.section_heading,
+            "page_title": _sanitize_pg_text(page.page_title),
+            "clean_text": _sanitize_pg_text(page.clean_text),
+            "section_heading": _sanitize_pg_text(page.section_heading) if page.section_heading else None,
             "content_hash": page.content_hash,
             "chunk_layout_hash": chunk_layout_hash,
             "page_type": page.page_type,
@@ -306,8 +322,10 @@ class SupabaseRepository:
             "processing_status": page.processing_status,
             "detection_version": page.detection_version,
             "processing_key": page.processing_key,
-            "detection_output": page.detection_output,
-            "discovered_attachments": [a.model_dump(mode="json") for a in page.discovered_attachments],
+            "detection_output": _sanitize_pg_json(page.detection_output),
+            "discovered_attachments": _sanitize_pg_json(
+                [a.model_dump(mode="json") for a in page.discovered_attachments]
+            ),
             "updated_at": utc_now().isoformat(),
         }
         rows = self._request(
@@ -430,6 +448,15 @@ class SupabaseRepository:
             json_body=payload,
             prefer="resolution=merge-duplicates,return=minimal",
         )
+        if result.status in ("completed", "partial"):
+            now_iso = utc_now().isoformat()
+            self._request(
+                "PATCH",
+                "companies",
+                params={"company_id": f"eq.{result.company_id}"},
+                json_body={"last_scanned_at": now_iso, "updated_at": now_iso},
+                prefer="return=minimal",
+            )
 
     def get_company_status(self, scan_run_id: str, company_id: str) -> DomainRunResult | None:
         rows = self._request(
