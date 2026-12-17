@@ -1,28 +1,58 @@
-name: Manual Crawl Sample
+name: Sellbird Full Pipeline (Manual)
 
 on:
   workflow_dispatch:
     inputs:
-      urls:
-        description: "Space-separated official company URLs to crawl"
+      mode:
+        description: "Input mode: 'urls' (pilot URLs) or 'discovery' (Serper API)"
         required: true
+        type: choice
+        options:
+          - urls
+          - discovery
+        default: urls
+      urls:
+        description: "Space-separated official URLs (used when mode=urls)"
+        required: false
         default: "https://fpt.com https://vng.com.vn"
-      max_pages:
-        description: "Max pages per domain (1-20)"
+      max_companies:
+        description: "Max verified companies per run (1-30)"
         required: false
         default: "5"
+      max_pages:
+        description: "Max pages per domain (default 15)"
+        required: false
+        default: "15"
       delay:
         description: "Crawl delay seconds per domain"
         required: false
         default: "1.5"
+      scan_run_id:
+        description: "Optional scan_run_id to resume a previous run"
+        required: false
+        default: ""
+      use_supabase:
+        description: "Persist results & checkpoint to Supabase (requires app.persistence)"
+        required: false
+        type: boolean
+        default: false
+      dry_run_discovery:
+        description: "Run discovery & verified check only (skip crawling)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: sellbird-pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  crawl-sample:
+  run-pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,38 +66,57 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run sample bounded crawler
+      - name: Run Sellbird full pipeline
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONIOENCODING: "utf-8"
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MAX_COMPANIES_PER_RUN: ${{ inputs.max_companies }}
+          MAX_PAGES_PER_DOMAIN: ${{ inputs.max_pages }}
+          INPUT_MODE: ${{ inputs.mode }}
           INPUT_URLS: ${{ inputs.urls }}
-          INPUT_MAX_PAGES: ${{ inputs.max_pages }}
           INPUT_DELAY: ${{ inputs.delay }}
+          INPUT_SCAN_RUN_ID: ${{ inputs.scan_run_id }}
+          INPUT_USE_SUPABASE: ${{ inputs.use_supabase }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run_discovery }}
         run: |
           python - <<'PY'
           import os, shlex, subprocess, sys
-          urls = shlex.split(os.environ["INPUT_URLS"])
-          if not urls:
-              raise SystemExit("No URLs provided")
+
           cmd = [
               sys.executable,
-              "scripts/crawl_sample.py",
-              *urls,
-              "--max-pages",
-              os.environ["INPUT_MAX_PAGES"],
-              "--delay",
-              os.environ["INPUT_DELAY"],
+              "scripts/run_pipeline.py",
+              "--mode", os.environ["INPUT_MODE"],
+              "--max-companies", os.environ["MAX_COMPANIES_PER_RUN"],
+              "--max-pages", os.environ["MAX_PAGES_PER_DOMAIN"],
+              "--delay", os.environ["INPUT_DELAY"],
+              "--output-dir", "artifacts/pipeline_run",
           ]
-          with open("crawl_output.json", "w", encoding="utf-8") as fh:
-              res = subprocess.run(cmd, stdout=fh, stderr=sys.stderr, text=True)
-          raise SystemExit(res.returncode)
+          if os.environ["INPUT_MODE"] == "urls":
+              urls = shlex.split(os.environ.get("INPUT_URLS", ""))
+              if not urls:
+                  raise SystemExit("mode=urls requires at least one URL in inputs.urls")
+              cmd.extend(["--urls", *urls])
+          if os.environ.get("INPUT_SCAN_RUN_ID", "").strip():
+              cmd.extend(["--scan-run-id", os.environ["INPUT_SCAN_RUN_ID"].strip()])
+          if os.environ.get("INPUT_USE_SUPABASE", "").lower() == "true":
+              cmd.append("--use-supabase")
+          if os.environ.get("INPUT_DRY_RUN", "").lower() == "true":
+              cmd.append("--dry-run-discovery")
+
+          raise SystemExit(subprocess.run(cmd, check=False).returncode)
           PY
 
-      - name: Upload crawl summary artifact
+      - name: Upload run summary and logs artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: crawl-sample-output
-          path: crawl_output.json
+          name: sellbird-pipeline-run-${{ github.run_number }}
+          path: |
+            artifacts/pipeline_run/run_summary.json
+            artifacts/pipeline_run/processed_pages.json
+            artifacts/pipeline_run/pipeline.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
