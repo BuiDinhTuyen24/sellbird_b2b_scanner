@@ -1,7 +1,9 @@
 {
-  "collected_at": "2026-12-16T14:54:39.973347+00:00",
-  "attempted": 17,
-  "captured": 12,
+  "collected_at": "2026-12-17T15:23:39.136910+00:00",
+  "attempted": 52,
+  "fetch_attempted_this_run": 2,
+  "preserved_captures": 38,
+  "captured": 40,
   "failures": [
     {
       "sample_id": "h02-001",
@@ -27,25 +29,62 @@
       "sample_id": "h02-013",
       "url": "https://cmcu.edu.vn/chu-trong-dao-tao-ky-nang-ai-cho-toan-the-can-bo-giang-vien-truong-dai-hoc-cmc-hien-thuc-hoa-cam-ket-xay-dung-ai-university/",
       "error_code": "ConnectError"
+    },
+    {
+      "sample_id": "h02-036",
+      "url": "https://unitrain.edu.vn/khoa-hoc/khoa-hoc-ung-dung-sql-trong-xu-ly-du-lieu/",
+      "error_code": "ReadTimeout"
+    },
+    {
+      "sample_id": "h02-040",
+      "url": "https://datapot.edu.vn/khoa-hoc?view=lo-trinh",
+      "error_code": "anchor_not_found"
+    },
+    {
+      "sample_id": "h02-041",
+      "url": "https://course.datapot.edu.vn/",
+      "error_code": "robots_unavailable_http_525"
+    },
+    {
+      "sample_id": "h02-044",
+      "url": "https://www.vingroup.net/tin-tuc-su-kien/bai-viet/7015/vingroup-tang-toc-dao-tao-20000-nhan-tai-ai-thuc-chien",
+      "error_code": "robots_challenge_or_html"
+    },
+    {
+      "sample_id": "h02-045",
+      "url": "https://cmcu.edu.vn/truong-dai-hoc-cmc-tien-phong-trien-khai-tro-ly-dao-tao-ai-buoc-dot-pha-trong-giao-duc-so-hoa/",
+      "error_code": "ConnectError"
+    },
+    {
+      "sample_id": "h02-046",
+      "url": "https://cmcu.edu.vn/fict/tri-tue-nhan-tao/",
+      "error_code": "ConnectError"
+    },
+    {
+      "sample_id": "h02-050",
+      "url": "https://cmcu.edu.vn/sinh-vien-truong-dai-hoc-cmc-khang-dinh-nang-luc-tai-chuong-trinh-dao-tao-nhan-tai-ai-thuc-chien-nam-2026-cua-tap-doan-vingroup/",
+      "error_code": "ConnectError"
     }
   ],
   "annotation_status": "pending_pic_review",
   "snapshot_scope": "excerpt_only",
-  "excerpt_review": "MISA and Robusta anchors refined to article content; blocked sources were not retried",
   "category_counts": {
-    "positive": 4,
-    "negative": 5,
-    "ambiguous": 3
+    "positive": 11,
+    "negative": 21,
+    "ambiguous": 8
   },
   "group_counts": {
-    "fpt": 5,
-    "vietcombank": 2,
+    "fpt": 8,
+    "vietcombank": 8,
     "misa": 3,
-    "pvpower": 1,
-    "robusta": 1
+    "pvpower": 4,
+    "robusta": 8,
+    "unitrain": 6,
+    "datapot": 2,
+    "vng": 1
   },
   "language_counts": {
-    "vi": 11,
+    "vi": 39,
     "en": 1
   },
   "category_definition": {

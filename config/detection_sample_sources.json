@@ -416,5 +416,878 @@
       "topic_scope_requires_review",
       "excerpt_context_requires_pic_review"
     ]
+  },
+  {
+    "sample_id": "h02-018",
+    "company_name": "FPT",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://fpt.com/vi/co-hoi-nghe-nghiep",
+    "anchor": "Năm 2024, FPT",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-019",
+    "company_name": "FPT",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://fpt.com/vi/tin-tuc/nang-cap-ky-nang-ai-cho-doi-ngu-fpt-gianh-ba-giai-thuong-brandon-hall-group",
+    "anchor": "Gần 100% nhân viên FPT",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-020",
+    "company_name": "PV Power",
+    "group_id": "pvpower",
+    "official_domain": "pvpower.vn",
+    "url": "https://pvpower.vn/vi/post/thong-bao-nhu-cau-to-chuc-chuong-trinh-dao-tao--tri-tue-nhan-tao-ai--danh-cho-can-bo-ky-thuat-pv-power-6543.htm",
+    "anchor": "đang có nhu cầu tổ chức",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-021",
+    "company_name": "PV Power",
+    "group_id": "pvpower",
+    "official_domain": "pvpower.vn",
+    "url": "https://pvpower.vn/vi/post/thong-bao-nhu-cau-trang-bi-he-thong-phan-mem-quan-ly-tai-lieu-tri-thuc-cua-pv-power-6415.htm",
+    "anchor": "Tích hợp với các hệ thống",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-022",
+    "company_name": "PV Power",
+    "group_id": "pvpower",
+    "official_domain": "pvpower.vn",
+    "url": "https://pvpower.vn/vi/post/thu-moi-quan-tam-ve-nhu-cau-ve-dich-vu-trien-khai-va-cung-cap-ban-quyen-chatbot-ai-giai-dap-thong-tin-noi-bo-cua-tong-cong-ty-dien-luc-dau-khi-viet-nam--pv-power-5956.htm",
+    "anchor": "Đào tạo người dùng",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-023",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/Trang-thong-tin-dien-tu/Articles/2025/06/06/20250531_NHA_LTPD_VCB-Nha-Trang-To-Chuc-Dao-Tao-AI",
+    "anchor": "Nội dung chương trình",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-024",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2025/09/04/20250817_BH_TDT_DAOTAOGENAI",
+    "anchor": "Khóa đào tạo được thiết kế",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-025",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/Trang-thong-tin-dien-tu/Articles/2025/05/28/20250329_TTDL_VCBBBDdaotaoGenerativeAI",
+    "anchor": "toàn thể cán bộ nhân viên",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-026",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/09/15/20260914_TSC_TDT_TTTH_DaoTaoHoiThaoDoiMoiViTraiNghiemKhachHang",
+    "anchor": "AI được đưa vào",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-027",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/11/20/20261120_VCB-to-chuc-Le-ky-niem-ngay-NGVN_TDT",
+    "anchor": "đẩy mạnh đào tạo AI",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-028",
+    "company_name": "Vietcombank",
+    "group_id": "vietcombank",
+    "official_domain": "vietcombank.com.vn",
+    "url": "https://www.vietcombank.com.vn/Trang-thong-tin-dien-tu/Articles/2026/11/25/20261125_VHS_Ky-2_-Hoc-tap-suot-doi-trong-MTS",
+    "anchor": "kỹ năng này có thể",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP07"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-029",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://robusta.vn/vi/chuong-trinh-dao-tao/data/du-lieu-truy-v-n-tien-xu-ly-ngon-ngu/lap-trinh-python-co-ban",
+    "anchor": "Khóa học cung cấp cho học viên",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-030",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://robusta.vn/vi/chuong-trinh-dao-tao/ai-machine-learning-ai-engineer/ai-engineer/python-for-machine-learning",
+    "anchor": "Khóa học",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-031",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://robusta.vn/vi/chuong-trinh-dao-tao/phan-tich-du-lieu-data-analyst/bi-dashboard-va-truc-quan-hoa-du-lieu/power-bi",
+    "anchor": "Khóa đào tạo Power BI",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-032",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://robusta.vn/vi/chuong-trinh-dao-tao/ung-dung-genai/ai-theo-phong-ban-chuc-nang/ung-dung-ai-tang-cuong-hieu-suat-kinh-doanh-a",
+    "anchor": "Khóa học thực chiến",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-033",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://robusta.vn/vi/chuong-trinh-dao-tao/ung-dung-genai/ai-genai-cho-cong-viec-va-doanh-nghiep/generative-ai-at-work-toi-uu-hieu-qua-nang-tam-doanh-nghiep-a",
+    "anchor": "Khóa học phù hợp",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-034",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://www.robusta.vn/vi/chuong-trinh-dao-tao/ai-machine-learning-ai-engineer/deep-learning-nlp-cv/generative-ai-va-cac-mo-hinh-ngon-ngu-lon-llms",
+    "anchor": "Generative AI",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-035",
+    "company_name": "Robusta",
+    "group_id": "robusta",
+    "official_domain": "robusta.vn",
+    "url": "https://www.robusta.vn/vi/chuong-trinh-dao-tao/data",
+    "anchor": "Các khoá học",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP06"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-036",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/khoa-hoc/khoa-hoc-ung-dung-sql-trong-xu-ly-du-lieu/",
+    "anchor": "Khóa học Ứng dụng SQL",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-037",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/khoa-hoc/khoa-hoc-xu-ly-va-truc-quan-hoa-du-lieu-voi-python/",
+    "anchor": "Python ứng dụng được thiết kế",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-038",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/khoa-hoc/data-analysis-for-business/",
+    "anchor": "Phân tích dữ liệu được đánh giá",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP01"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-039",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/su-kien/data-analysis-breakthrough-scholarship-2026/",
+    "anchor": "Data Analysis for Business",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP01"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-040",
+    "company_name": "Datapot",
+    "group_id": "datapot",
+    "official_domain": "datapot.edu.vn",
+    "url": "https://datapot.edu.vn/khoa-hoc?view=lo-trinh",
+    "anchor": "Xem lịch khai giảng",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-041",
+    "company_name": "Datapot",
+    "group_id": "datapot",
+    "official_domain": "datapot.edu.vn",
+    "url": "https://course.datapot.edu.vn/",
+    "anchor": "Data Analytics",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP01"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-042",
+    "company_name": "Datapot",
+    "group_id": "datapot",
+    "official_domain": "datapot.edu.vn",
+    "url": "https://datapot.edu.vn/",
+    "anchor": "BOPA",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP05"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-043",
+    "company_name": "Datapot",
+    "group_id": "datapot",
+    "official_domain": "datapot.edu.vn",
+    "url": "https://datapot.edu.vn/so-tay-hoc-vien",
+    "anchor": "Cài đặt công cụ",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-044",
+    "company_name": "Vingroup",
+    "group_id": "vingroup",
+    "official_domain": "vingroup.net",
+    "url": "https://www.vingroup.net/tin-tuc-su-kien/bai-viet/7015/vingroup-tang-toc-dao-tao-20000-nhan-tai-ai-thuc-chien",
+    "anchor": "Chương trình",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-045",
+    "company_name": "CMC University",
+    "group_id": "cmc",
+    "official_domain": "cmcu.edu.vn",
+    "url": "https://cmcu.edu.vn/truong-dai-hoc-cmc-tien-phong-trien-khai-tro-ly-dao-tao-ai-buoc-dot-pha-trong-giao-duc-so-hoa/",
+    "anchor": "triển khai Trợ lý đào tạo AI",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-046",
+    "company_name": "CMC University",
+    "group_id": "cmc",
+    "official_domain": "cmcu.edu.vn",
+    "url": "https://cmcu.edu.vn/fict/tri-tue-nhan-tao/",
+    "anchor": "Ngành Trí tuệ nhân tạo",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-047",
+    "company_name": "VNG",
+    "group_id": "vng",
+    "official_domain": "vng.com.vn",
+    "url": "https://ir.vng.com.vn/vi/sustainability-report/people-as-foundation",
+    "anchor": "đào tạo AI cơ bản",
+    "category": "positive",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-048",
+    "company_name": "FPT Digital",
+    "group_id": "fpt",
+    "official_domain": "fpt.com",
+    "url": "https://digital.fpt.com/ai-first",
+    "anchor": "FPT Digital xây dựng",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-049",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/cam-nhan-hoc-vien-khoa-hoc-power-bi-essentials/",
+    "anchor": "khóa học Power BI",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-050",
+    "company_name": "CMC University",
+    "group_id": "cmc",
+    "official_domain": "cmcu.edu.vn",
+    "url": "https://cmcu.edu.vn/sinh-vien-truong-dai-hoc-cmc-khang-dinh-nang-luc-tai-chuong-trinh-dao-tao-nhan-tai-ai-thuc-chien-nam-2026-cua-tap-doan-vingroup/",
+    "anchor": "nhóm sinh viên ngành",
+    "category": "ambiguous",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "annotation_reason": "Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review",
+      "event_and_publisher_scope_require_review"
+    ]
+  },
+  {
+    "sample_id": "h02-051",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/khoa-hoc/khoa-hoc-advanced-power-bi/",
+    "anchor": "Khóa học Advanced Power BI",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Trang cung cap khoa hoc Power BI cua provider, khong phai bang chung provider dang mua dao tao; nhan de xuat can PIC review.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review"
+    ]
+  },
+  {
+    "sample_id": "h02-052",
+    "company_name": "UniTrain",
+    "group_id": "unitrain",
+    "official_domain": "unitrain.edu.vn",
+    "url": "https://unitrain.edu.vn/khoa-hoc/khoa-hoc-phan-tich-va-truc-quan-hoa-du-lieu-tren-power-bi/",
+    "anchor": "Power BI",
+    "category": "negative",
+    "language": "vi",
+    "proposed_labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "annotation_reason": "Trang cung cap khoa hoc Power BI cua provider, khong phai bang chung provider dang mua dao tao; nhan de xuat can PIC review.",
+    "review_reasons": [
+      "pending_pic_review",
+      "excerpt_context_requires_pic_review"
+    ]
   }
 ]

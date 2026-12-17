@@ -1,0 +1,682 @@
+[
+  {
+    "sample_id": "h02-002",
+    "excerpt_hash": "a6b63ddd9a54fa969513655c8266e89dffed0c38e5ad949095d42b663ea7b5b6",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "internal_training",
+      "demand_status": "unknown",
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "CBNV FPT tham gia dao tao AI: co can cu internal_training/potential_demand; excerpt khong xac dinh giai doan, khong suy ra completed."
+  },
+  {
+    "sample_id": "h02-003",
+    "excerpt_hash": "e39fbf883a9f8fdf8bd4bfe4357cf1204e42a57385a2ebc7e007f2ae937fa5d4",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "internal_training",
+      "demand_status": "ongoing",
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "FPT employees are participating: excerpt co can cu ongoing; cung su kien voi h02-002, giu cung group de tranh leakage."
+  },
+  {
+    "sample_id": "h02-004",
+    "excerpt_hash": "01566d6ca379508d644ba4a3a387fd2afab99edc686e8920d7d4a973146af04e",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "AI Mentor la nen tang/san pham AI; chua phai bang chung FPT dang mua dao tao ben ngoai. Can PIC kiem tra ngu canh provider."
+  },
+  {
+    "sample_id": "h02-006",
+    "excerpt_hash": "8d6698f437b2095b1d264a8e12c505a0bce12cb7c6bf470fbdda6ad3b447deb1",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Mo ta chuong trinh AI HRM danh cho nguoi hoc; khong gan nhu cau cua khach hang cho ben dang trang. Can ngu canh provider."
+  },
+  {
+    "sample_id": "h02-007",
+    "excerpt_hash": "a0a5a5af2a0c424b3eba661e8a31dd50449508d7b2944951e7170046aa8392a6",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "internal_training",
+      "demand_status": "unknown",
+      "business_role": "buyer",
+      "qualification": "potential_demand",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Noi bo va topic AI duoc neu; excerpt khong chua moc hoan thanh nen chua chap nhan completed chi tu doan trich nay."
+  },
+  {
+    "sample_id": "h02-009",
+    "excerpt_hash": "2eaeb51a09f00e5e4864383b7358f359a60e5153de31fdf778ae750caa4fbc90",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "AI Factory la dau tu cong nghe, khong phai external training demand; can doi chieu actor/ngu canh de chot contextual_signal hay review."
+  },
+  {
+    "sample_id": "h02-010",
+    "excerpt_hash": "7fa598857441bc3067133413cb5353687820cebdaea890dab8e29fc033593125",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "workshop_event",
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Doan trich chua du actor/audience cua workshop; khong tu gan buyer/direct. Quy tac workshop moi chi ap dung khi da xac dinh duoc hoat dong."
+  },
+  {
+    "sample_id": "h02-011",
+    "excerpt_hash": "64340f47bf53d2bd70b7f12da47b50688de07bf9554193472fb6bbaa6a1685f8",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "hiring_trainer_expert",
+      "demand_status": null,
+      "business_role": "employer",
+      "qualification": null,
+      "topics": []
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Nhan vien dao tao trien khai MISA co the la dao tao khach hang ve san pham; chua co topic Data/AI. Khong coi moi vi tri co chu dao tao la mua dao tao."
+  },
+  {
+    "sample_id": "h02-014",
+    "excerpt_hash": "8a4f2a8b0e7df459e45f49df2c0b14da355eb5357f580c60b865f4e8e855db31",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Nhan vien AI o day la san pham/trai nghiem AI, khong dong nhat voi nhan vien con nguoi can dao tao."
+  },
+  {
+    "sample_id": "h02-015",
+    "excerpt_hash": "a14dd453a38406e65fe21791d66f3148cab4a745c686b1dc2aef4c69257acc70",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "looking_for_provider",
+      "demand_status": "unknown",
+      "business_role": "buyer",
+      "qualification": "direct_demand",
+      "topics": [
+        "TOP01",
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Co hang muc dao tao Data Analytic/Power BI trong thong bao dich vu; can ngu canh mua sam va thoi diem. Khong suy ra con nhu cau mua o hien tai."
+  },
+  {
+    "sample_id": "h02-016",
+    "excerpt_hash": "2e12a3c91b0ab45f9c83bdc92aa484c6b0a8ea646e381992c501da6a887925ea",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Giai thich ky thuat SQL khong tu chung minh publisher can mua dao tao; role provider phai doi chieu ngu canh trang."
+  },
+  {
+    "sample_id": "h02-017",
+    "excerpt_hash": "14c57ebb240284f2229c904cedff25f7e7594f930c3b4d6060b392ba36b57f97",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "unknown",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02",
+        "TOP06"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Yeu cau SQL/Python/Spark trong tuyen dung thong thuong khong phai tuyen trainer. Kiem tra job title va TOP06 khi gan topic Spark."
+  },
+  {
+    "sample_id": "h02-018",
+    "excerpt_hash": "76ba02945b7eca63c9880c9e1a0a9e2733d269eb32cf0ef20e7cb9f053907949",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-019",
+    "excerpt_hash": "8b22347b59345d6a8d1c6b9c8ef0b25b0acbaf623a53ac6cf1869a9e062de21a",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-020",
+    "excerpt_hash": "6dd74005ed3859c30d7c33d6621d805529e73b8d6c586172dae271f308dbdbd4",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-021",
+    "excerpt_hash": "32af3dd8684dc8a4a5e5001b118ec92fc5c9c290f935dbd5b67296074dfff2ac",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-022",
+    "excerpt_hash": "f7f114f2ffa8f238d660f1a6c2e74cbe80fe1158e2e804c81afd1d56c75e921f",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-023",
+    "excerpt_hash": "1390cd301a6b7efee04bcad44a650ad70fbaa8b922c22de5fe4f7460f2ffc60f",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-024",
+    "excerpt_hash": "89d91ed2459d118be5cde90b4fd3545fb296cd4bc9b1c5c2df625a2b8ef2a288",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-025",
+    "excerpt_hash": "2014e4832f6c14fbcec49cec3f156c3c689872a512d5989b0451d6ac393b054a",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-026",
+    "excerpt_hash": "9d186ed534701b8a0e3d0100a93998af96527adc03fcd026ec45ea9d00dff6d2",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-027",
+    "excerpt_hash": "395fe7efaaa2a7833422dc242413636334bafcb72a1ccd3bef1ddcfbddc3cc74",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-028",
+    "excerpt_hash": "b2f0373d2bb62be398a5512bc050609991cced80916e1a393e318229e7ee7e76",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP07"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-029",
+    "excerpt_hash": "299d6ba94a304689cc96464eacdea0d73fa24fec520c1cfe46af8db7c70a7e23",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-030",
+    "excerpt_hash": "9e4808353251b42618e1c09325eb6ef6792d30d3c7c9d1aed5329572a1b33905",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-031",
+    "excerpt_hash": "502fe1e50f1384f650794145c127e36a5c801c7c192b967c2bfcdeeb6ce0d10d",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-032",
+    "excerpt_hash": "ecb70f6860edbb0bacc3a6f9af02565ea6baef0fc6e51ca4fea2f6c84be491dd",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-033",
+    "excerpt_hash": "1e2a0801937a9ca6379d6d3d414c65744a48fcbdd237b72c1ad801e80a7bde50",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-034",
+    "excerpt_hash": "c2a8d6aff6e458ac1718ad057a790fbb6540c2a7ef0807bf1044bae970b17433",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-035",
+    "excerpt_hash": "88ac5e2e67d4a2abddb1b6b424871de73b0e6c65c7db307c5760a06a5a33b670",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP06"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-037",
+    "excerpt_hash": "560d0754f61b7020575b6638f1f4522196feaec3e305444a6435fc9574b9f1da",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP02"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-038",
+    "excerpt_hash": "078623c12a34a0d1d8f10750de402c51bce5617f731c3b8e4e2aeb668bc2dbe2",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP01"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-039",
+    "excerpt_hash": "854cd40e13e9c8e87184b9cf38ef1c1a85d14d17e262b408141dfb81461bce7b",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP01"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-042",
+    "excerpt_hash": "ae7d584d2033564b2260a32438bca3adf0c07f9b3ee10b31652ec9125c976e80",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP05"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-043",
+    "excerpt_hash": "4d85140dc3f85398a7fe8354ecdced577ebd61611848229e70c7987ff12f54a4",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-047",
+    "excerpt_hash": "b87ad24f1f7235fa43a5e82fefd2ca2d6be87359b0b4caced524bc5baa10dfc1",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": null,
+      "demand_status": null,
+      "business_role": null,
+      "qualification": null,
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-048",
+    "excerpt_hash": "5d108cb570c01feac31ea53cda2c0de55876ff19eb32c169ca0e6d0c7bda1d4d",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP04"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-049",
+    "excerpt_hash": "0029e347e90e8f4fd384e7388688f6633feddc4c75f3d4d628c5b65b4438e2de",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Nguon HTML cong khai de review hoat dong va vai tro; nhan de xuat can doi chieu toan bo ngu canh, khong phai gold."
+  },
+  {
+    "sample_id": "h02-051",
+    "excerpt_hash": "8c03d1cf40b6eb25511e2eb074b6368bfd41fdad26f4314e98b56956e23489b7",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Trang cung cap khoa hoc Power BI cua provider, khong phai bang chung provider dang mua dao tao; nhan de xuat can PIC review."
+  },
+  {
+    "sample_id": "h02-052",
+    "excerpt_hash": "8f500cd6fd58844bcae497d9c0077f529692f2d05b5e831d35b44c3b26f6a020",
+    "status": "pending_pic_review",
+    "labels": {
+      "intent": "not_training_demand",
+      "demand_status": "unknown",
+      "business_role": "provider",
+      "qualification": "excluded",
+      "topics": [
+        "TOP03"
+      ]
+    },
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "notes": "Check the original activity/actor/timeline and excerpt context before approving; Trang cung cap khoa hoc Power BI cua provider, khong phai bang chung provider dang mua dao tao; nhan de xuat can PIC review."
+  }
+]

@@ -323,8 +323,37 @@ class ApprovedPolicyRegressionTests(unittest.TestCase):
 
     def test_rules_change_invalidates_detection_version(self) -> None:
         from app.detection.engine import DEFAULT_DETECTION_VERSION
-        self.assertIn("training-demand-rules-v2", DEFAULT_DETECTION_VERSION)
+        self.assertIn("training-demand-rules-v3", DEFAULT_DETECTION_VERSION)
         self.assertIn("training-demand-chunk-v2", DEFAULT_DETECTION_VERSION)
+
+    def test_model_training_does_not_become_a_human_training_purchase(self) -> None:
+        text = "We seek an external provider to train AI models for employees."
+        result = assess_rules(make_page(text), 0)
+        self.assertEqual(result.signals, [])
+        self.assertIn("model_training_not_human_training", result.review_reasons[0])
+
+    def test_named_publisher_requires_trusted_identity_and_preserves_evidence(self) -> None:
+        text = "FPT employees are participating in the training course Basic AI for everyone."
+        page = make_page(text)
+        self.assertEqual(assess_rules(page, 0).signals, [])
+        page.publisher_name = "FPT"
+        signal = assess_rules(page, 0).signals[0]
+        self.assertEqual((signal.intent, signal.demand_status), ("internal_training", "ongoing"))
+        self.assertEqual(signal.evidence_text, text)
+
+    def test_named_publisher_cannot_borrow_customer_demand_or_partial_names(self) -> None:
+        for text, publisher in [
+            ("FPT seeks an external training provider for customer employees in Python.", "FPT"),
+            ("FPT employees seek an external training provider for staff in Python.", "Viettel"),
+            ("FPTSoftware seeks an external training provider for employees in Python.", "FPT"),
+            ("FPT partners seek an external training provider for employees in Python.", "FPT"),
+        ]:
+            with self.subTest(text=text):
+                page = make_page(text)
+                page.publisher_name = publisher
+                result = assess_rules(page, 0)
+                self.assertEqual(result.signals, [])
+                self.assertTrue(result.review_reasons)
 
 
 if __name__ == "__main__":

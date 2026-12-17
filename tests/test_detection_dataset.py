@@ -6,7 +6,9 @@ import contextlib
 import hashlib
 import io
 import json
+import copy
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -15,7 +17,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.detection.dataset import EvaluationSample, SampleSource
-from scripts.collect_detection_samples import CaptureError, allowed_host, capture, excerpt_at
+from scripts.collect_detection_samples import CaptureError, allowed_host, capture, excerpt_at, main
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -156,6 +158,30 @@ class CapturedDatasetIntegrityTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(row.annotation_status, "pending_pic_review")
             self.assertEqual(row.split, "unassigned")
+
+
+class AppendCollectionTests(unittest.TestCase):
+    def test_append_preserves_existing_capture_and_only_fetches_new_id(self):
+        original = EvaluationSample.model_validate(sample_payload())
+        added_raw = copy.deepcopy(sample_payload())
+        added_raw["sample_id"] = added_raw["source"]["sample_id"] = "test-2"
+        added_raw["source"]["url"] = added_raw["final_url"] = "https://example.com/second"
+        added = EvaluationSample.model_validate(added_raw)
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            folder = Path(tmp)
+            output, manifest = folder/"samples.jsonl", folder/"sources.json"
+            output.write_text(original.model_dump_json()+"\n", encoding="utf-8")
+            manifest.write_text(json.dumps([sample_payload()["source"],added_raw["source"]]), encoding="utf-8")
+            with patch("sys.argv", ["collect", "--append", "--sources", str(manifest), "--output", str(output)]), \
+                 patch("scripts.collect_detection_samples.capture", new_callable=AsyncMock, return_value=([added],[])) as fetch, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(), 0)
+            self.assertEqual([source.sample_id for source in fetch.call_args.args[0]], ["test-2"])
+            rows = [EvaluationSample.model_validate_json(line) for line in output.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(rows[0].model_dump(), original.model_dump())
+            self.assertEqual(len(rows), 2)
+            report = json.loads((folder/"collection_report.json").read_text(encoding="utf-8"))
+            self.assertEqual((report["preserved_captures"], report["fetch_attempted_this_run"]), (1,1))
 
 
 class CollectionPolicyTests(unittest.IsolatedAsyncioTestCase):

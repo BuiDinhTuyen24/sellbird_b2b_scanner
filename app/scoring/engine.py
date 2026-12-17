@@ -77,6 +77,8 @@ def score_signal(signal: TrainingSignal, assessment: ScoreAssessment, *,
     subtotal = sum(components.model_dump().values())
     total = min(subtotal, 39) if signal.qualification == "contextual_signal" else subtotal
     reviews = list(signal.review_reasons)
+    if published_at is None:
+        reviews.append("publication_date_unavailable")
     if signal.review_status != "ready":
         reviews.append("detection_not_ready")
     if assessment.company_scope != "verified":

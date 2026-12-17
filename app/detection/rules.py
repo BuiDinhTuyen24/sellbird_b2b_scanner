@@ -1,6 +1,6 @@
 """Conservative VI/EN candidate baseline, not an autonomous buying-demand judge.
 
-Only explicit first-person, single-sentence activities are matched. Unsupported
+Only explicit publisher-attributed, single-sentence activities are matched. Unsupported
 or ambiguous paragraphs stay reviewable; absence of a match is not a negative.
 """
 
@@ -12,7 +12,7 @@ import unicodedata
 from app.contracts import ProcessedPage
 from app.detection.candidates import CandidateSignal, ChunkAssessment, checked_chunk, ground_assessment
 
-RULES_VERSION = "training-demand-rules-v2"
+RULES_VERSION = "training-demand-rules-v3"
 
 
 def _fold(text: str) -> str:
@@ -58,11 +58,26 @@ def _phase(text: str) -> str:
     """Only explicit delivery phases, never the act of searching for a provider."""
     completed = _has(r"\b(da hoan thanh|da ket thuc|completed|finished|da to chuc|nam ngoai|last (?:year|month|quarter))\b", text)
     planned = _has(r"\b(du kien|co ke hoach|se|will|plan|plans|planning|next|quy toi|thang toi|nam toi)\b", text)
-    ongoing = _has(r"\b(dang (?:dao tao|to chuc|trien khai|dien ra)|currently training|are training|is underway|in progress)\b", text)
+    ongoing = _has(r"\b(dang (?:dao tao|to chuc|trien khai|dien ra)|currently training|are training|are participating in|is underway|in progress)\b", text)
     phases = [name for name, present in (("completed", completed), ("planned", planned), ("ongoing", ongoing)) if present]
     # Multiple programmes/timelines require event-level context, not a global
     # completed/planned priority that assigns the old programme to the new one.
     return phases[0] if len(phases) == 1 else "uncertain" if phases else "unknown"
+
+
+def _publisher_explicit(text: str, page: ProcessedPage) -> bool:
+    if _has(r"^(chung toi\b|cong ty chung toi\b|we\b|our company\b)", text):
+        return True
+    # Only an upstream-verified/curated identity, never a company name guessed
+    # from page prose, a URL, title, industry or the first word of a legal name.
+    name = _fold((page.publisher_name or "").strip())
+    if not name:
+        return False
+    match = re.match(r"^(?:cbnv |can bo nhan vien |nhan vien |employees (?:of|at) )?" + re.escape(name) + r"\b", text)
+    if match is None:
+        return False
+    tail = text[match.end():].lstrip()
+    return not _has(r"^(?:['’]s )?(?:partners?|customers?|clients?)\b", tail)
 
 
 def assess_rules(page: ProcessedPage, chunk_index: int) -> ChunkAssessment:
@@ -91,14 +106,19 @@ def assess_rules(page: ProcessedPage, chunk_index: int) -> ChunkAssessment:
         )
         if _has(r"\b(ignore|disregard|system prompt|bo qua chi dan|bo qua huong dan)\b", text):
             reason = "instruction_like_source"
-        elif not _has(r"^(chung toi\b|cong ty chung toi\b|we\b|our company\b)", text):
+        elif not _publisher_explicit(text, page):
             reason = "publisher_role_not_explicit"
         elif _has(r"\b(khong|chua|chang|never|not|no|if|neu)\b|n't\b", text):
             reason = "negated_or_conditional_context"
+        elif _has(r"\b(train(?:ing)? (?:an? )?(?:(?:ai|ml|language) )?models?|huan luyen (?:mo hinh|chatbot))\b", text):
+            reason = "model_training_not_human_training"
         elif provider_promotion and _has(r"\b(nhan vien|nhan su|employees|staff|our team)\b", text):
             reason = "multiple_activities_require_context_review"
         elif _has(r"\b(doi tac cua|our partners?|according to|said|cho biet|khach hang (?:dang|tim|co nhu cau)|(?:a |our )?customers? (?:seeking|seek|needs?))\b", text):
             # Even first-person sentences can report a different organization's need.
+            reason = "third_party_or_audience_context"
+        elif (not provider_promotion and _has(r"\b(khach hang|customers?|clients?)\b", text)
+              and not _has(r"\b(workshop|seminar|hoi thao)\b", text)):
             reason = "third_party_or_audience_context"
         elif _has(r"[.!?]\s+\S", raw):
             reason = "multiple_sentences_require_context_review"
@@ -115,7 +135,7 @@ def assess_rules(page: ProcessedPage, chunk_index: int) -> ChunkAssessment:
             reason = "topic_not_supported_by_baseline"
         else:
             training = _has(r"\b(dao tao|khoa hoc|nang cao ky nang|upskill|training|train|courses?)\b", text)
-            staff = _has(r"\b(nhan vien|nhan su|doi ngu|employees|staff|our team)\b", text)
+            staff = _has(r"\b(cbnv|nhan vien|nhan su|doi ngu|employees|staff|our team)\b", text)
             request = _has(r"\b(tim|tim kiem|thue|seeking|seeks|looking for|seek)\b", text)
             external = _has(r"\b(ben ngoai|external|don vi|nha cung cap|doi tac|provider)\b", text)
             historical = _has(r"\b(da (?:tung|tim|thue|hoan thanh|to chuc)|truoc day|nam ngoai|completed|last (?:year|month|quarter)|previously|formerly|used to|was|were|had|stopped|ceased|cancelled|canceled|ngung|huy)\b", text)
@@ -169,7 +189,7 @@ def assess_rules(page: ProcessedPage, chunk_index: int) -> ChunkAssessment:
                 intent=labels[0], demand_status=labels[1], business_role=labels[2],
                 qualification=labels[3], topics=topics, evidence_text=raw,
                 evidence_start=match.start(), evidence_end=match.start() + len(raw),
-                reason=f"{RULES_VERSION}: explicit first-person activity; {labels[0]}.",
+                reason=f"{RULES_VERSION}: explicit publisher-attributed activity; {labels[0]}.",
             ))
         else:
             reviews.append(f"{reason}:chars={match.start()}-{match.start() + len(raw)}")

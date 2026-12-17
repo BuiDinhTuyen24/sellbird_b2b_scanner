@@ -2,7 +2,12 @@
 
 import asyncio
 import copy
+import contextlib
+import io
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -181,6 +186,17 @@ class ScoringIntegrationTests(unittest.TestCase):
             self.assertEqual(len(pages), 1)
         self.assertEqual(pages[0].scoring_output["signals"][0]["components"]["company_fit_score"], 10)
 
+    def test_publisher_correction_invalidates_company_and_page_resume(self):
+        store = InMemoryCheckpointStore()
+        pipeline = PipelineOrchestrator(crawler=OfflineCrawler(), detector=RulesPageDetector(),
+                                       checkpoint_store=store, on_processed_page=Scorer())
+        _, first = asyncio.run(pipeline.run_batch([TARGET], scan_run_id="name-correction"))
+        corrected = TARGET.model_copy(update={"company_name":"Corrected publisher identity"})
+        summary, second = asyncio.run(pipeline.run_batch([corrected], scan_run_id="name-correction"))
+        self.assertEqual(summary.companies_skipped_resumed, 0)
+        self.assertEqual(summary.pages_reprocessed, 1)
+        self.assertNotEqual(first[0].processing_key, second[0].processing_key)
+
     def test_partial_page_does_not_receive_complete_score(self):
         config = CrawlerConfig(
             max_chunk_chars=200, max_chunks_per_page=1, crawl_delay_seconds=0)
@@ -190,6 +206,23 @@ class ScoringIntegrationTests(unittest.TestCase):
         summary, pages = asyncio.run(pipeline.run_batch([TARGET]))
         self.assertEqual(summary.status, "partial")
         self.assertIsNone(pages[0].scoring_output)
+
+    def test_full_cli_hook_exports_scores_in_artifact(self):
+        from scripts.run_pipeline import run_pipeline
+        from test_detection_pipeline import raw_page
+
+        class Crawler(OfflineCrawler):
+            async def crawl_company(self, target):
+                page = raw_page()
+                page.company_id = target.company_id
+                return [page]
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            summary, pages, code = asyncio.run(run_pipeline(urls=[TARGET.official_url], crawler=Crawler(), output_dir=tmp))
+            self.assertEqual((summary.status, code), ("completed",0))
+            payload = json.loads((Path(tmp)/"processed_pages.json").read_text(encoding="utf-8"))
+            self.assertIsNotNone(payload["pages"][0]["scoring_output"])
+            self.assertEqual(payload["pages"][0]["scoring_output"], pages[0].scoring_output)
 
 
 if __name__ == "__main__":

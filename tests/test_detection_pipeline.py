@@ -213,8 +213,8 @@ class PipelineIntegrationTests(unittest.TestCase):
         self.assertEqual(pages[0].processing_status, "classified")
         self.assertEqual(store.saved_pages[0].detection_output["signals"][0]["intent"], "looking_for_provider")
         checkpoint = store.get_page_checkpoint("c1", pages[0].canonical_url)
-        self.assertEqual(checkpoint.processing_key, pipeline.processing_key)
-        self.assertEqual(checkpoint.detection_output["processing_key"], pipeline.processing_key)
+        self.assertEqual(checkpoint.processing_key, pages[0].processing_key)
+        self.assertEqual(checkpoint.detection_output["processing_key"], pages[0].processing_key)
         self.assertIn("chunk_reviews", serialize_run_output(summary, pages))
 
     def test_same_run_resumes_completed_company_without_recrawl(self) -> None:

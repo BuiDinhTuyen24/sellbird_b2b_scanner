@@ -126,7 +126,7 @@ class PipelineOrchestrator:
             "detection_version": self.detection_version,
             "max_chunk_chars": self.processor.max_chunk_chars,
             "max_chunks_per_page": self.processor.max_chunks_per_page,
-            "processing_contract": "content-v1",
+            "processing_contract": "content-v2.publisher-identity",
             "downstream_enabled": on_processed_page is not None,
             "downstream_version": downstream_version if on_processed_page is not None else None,
         }, sort_keys=True).encode("utf-8")).hexdigest()
@@ -145,6 +145,10 @@ class PipelineOrchestrator:
         emitted_pages: list[ProcessedPage] = []
 
         for target in targets:
+            # Corrected publisher identity can change actor attribution even
+            # when clean_text is unchanged; bind both company/page resume to it.
+            target_key = hashlib.sha256(json.dumps({"pipeline": self.processing_key,
+                "publisher_name": target.company_name}, sort_keys=True).encode()).hexdigest()
             stats = dict(pages_crawled=0, pages_processed=0, pages_unchanged=0,
                          pages_reprocessed=0, pages_js_skipped=0, pages_truncated=0)
             attempted = False
@@ -156,18 +160,18 @@ class PipelineOrchestrator:
                 getter = getattr(self.store, "get_company_status", None)
                 previous_company = getter(run_id, target.company_id) if callable(getter) else None
                 if (previous_company is not None and previous_company.status == "completed"
-                        and previous_company.processing_key == self.processing_key):
+                        and previous_company.processing_key == target_key):
                     summary.companies_skipped_resumed += 1
                     summary.domain_results.append(DomainRunResult(
                         company_id=target.company_id, normalized_domain=target.normalized_domain,
-                        status="skipped", processing_key=self.processing_key,
+                        status="skipped", processing_key=target_key,
                     ))
                     continue
                 summary.companies_attempted += 1
                 attempted = True
                 self.store.mark_company_status(run_id, DomainRunResult(
                     company_id=target.company_id, normalized_domain=target.normalized_domain,
-                    status="running", processing_key=self.processing_key,
+                    status="running", processing_key=target_key,
                 ))
                 crawled: list[CrawledPage] = await self.crawler.crawl_company(target)
                 stats["pages_crawled"] = len(crawled)
@@ -189,15 +193,16 @@ class PipelineOrchestrator:
                         continue
                     try:
                         processed = self.processor.process(page, normalized_domain=target.normalized_domain)
+                        processed.publisher_name = target.company_name
                         processed.detection_version = self.detection_version
-                        processed.processing_key = self.processing_key
+                        processed.processing_key = target_key
                         checkpoint = self.store.get_page_checkpoint(processed.company_id, processed.canonical_url)
                         matches = (
                             checkpoint is not None
                             and bool(processed.content_hash)
                             and checkpoint.content_hash == processed.content_hash
                             and checkpoint.detection_version == self.detection_version
-                            and checkpoint.processing_key == self.processing_key
+                            and checkpoint.processing_key == target_key
                             and checkpoint.chunk_layout_hash == compute_chunk_layout_hash(processed)
                         )
                         previous_output = checkpoint.detection_output if matches else None
@@ -289,7 +294,7 @@ class PipelineOrchestrator:
                     "partial" if partial_pages else "completed")
                 result = DomainRunResult(
                     company_id=target.company_id, normalized_domain=target.normalized_domain,
-                    status=status, processing_key=self.processing_key,
+                    status=status, processing_key=target_key,
                     error=",".join(dict.fromkeys(problems)) or None, **stats,
                 )
             except Exception:
@@ -297,7 +302,7 @@ class PipelineOrchestrator:
                     summary.companies_attempted += 1
                 result = DomainRunResult(
                     company_id=target.company_id, normalized_domain=target.normalized_domain,
-                    status="failed", processing_key=self.processing_key,
+                    status="failed", processing_key=target_key,
                     error=("company_unverified" if target.verification_status != "verified"
                            else "domain_processing_failed"), **stats,
                 )

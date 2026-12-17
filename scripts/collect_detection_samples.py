@@ -159,25 +159,49 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sources", default="config/detection_sample_sources.json")
     parser.add_argument("--output", default="tests/fixtures/detection/website_samples.jsonl")
-    parser.add_argument("--refresh", action="store_true", help="Replace the same dataset path, not a versioned copy")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--refresh", action="store_true", help="Replace the same dataset path, not a versioned copy")
+    mode.add_argument("--append", action="store_true", help="Keep existing captures and fetch only missing source IDs")
+    parser.add_argument("--retry-failures", action="store_true", help="Retry previously logged failures when appending")
     args = parser.parse_args()
     output = (ROOT / args.output).resolve()
     if not output.is_relative_to(ROOT):
         parser.error("Output must stay inside this repository")
-    if output.exists() and not args.refresh:
-        parser.error("Dataset exists; review annotations before explicitly using --refresh")
+    if output.exists() and not (args.refresh or args.append):
+        parser.error("Dataset exists; explicitly use --append or --refresh")
     sources = [SampleSource.model_validate(row) for row in json.loads((ROOT / args.sources).read_text(encoding="utf-8"))]
     if any(not source.anchor for source in sources):
         parser.error("Collection sources require an anchor; captured records omit this selector")
     if len({source.sample_id for source in sources}) != len(sources) or len({source.url for source in sources}) != len(sources):
         parser.error("Source IDs and URLs must be unique")
-    samples, failures = asyncio.run(capture(sources))
+    existing = []
+    if args.append and output.exists():
+        existing = [EvaluationSample.model_validate_json(line) for line in output.read_text(encoding="utf-8").splitlines() if line.strip()]
+        source_by_id = {source.sample_id: source for source in sources}
+        if len({sample.sample_id for sample in existing}) != len(existing):
+            parser.error("Existing captures contain duplicate IDs")
+        for sample in existing:
+            if sample.sample_id not in source_by_id or sample.source.model_dump() != source_by_id[sample.sample_id].model_dump():
+                parser.error("Existing capture differs from source manifest; review before refresh")
+    existing_ids = {sample.sample_id for sample in existing}
+    old_failures = []
+    previous_report = output.parent / "collection_report.json"
+    if args.append and previous_report.exists() and not args.retry_failures:
+        source_ids = {source.sample_id for source in sources}
+        old_failures = [row for row in json.loads(previous_report.read_text(encoding="utf-8")).get("failures", [])
+                        if row["sample_id"] in source_ids and row["sample_id"] not in existing_ids]
+    failed_ids = {row["sample_id"] for row in old_failures}
+    pending = [source for source in sources if source.sample_id not in existing_ids | failed_ids]
+    added, new_failures = asyncio.run(capture(pending))
+    failures = old_failures + new_failures
+    samples = existing + added
     output.parent.mkdir(parents=True, exist_ok=True)
     if samples:
         tmp = output.with_suffix(".tmp")
         tmp.write_text("".join(sample.model_dump_json() + "\n" for sample in samples), encoding="utf-8")
         tmp.replace(output)
     report = {"collected_at": utc_now().isoformat(), "attempted": len(sources),
+              "fetch_attempted_this_run": len(pending), "preserved_captures": len(existing),
               "captured": len(samples), "failures": failures,
               "annotation_status": "pending_pic_review", "snapshot_scope": "excerpt_only",
               "category_counts": dict(Counter(sample.source.category for sample in samples)),

@@ -132,6 +132,7 @@ class ProcessedPage(BaseModel):
 
     page_id: str
     company_id: str
+    publisher_name: str | None = None
     canonical_url: str
     page_title: str = ""
     clean_text: str = ""
