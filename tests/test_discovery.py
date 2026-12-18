@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import httpx
 
@@ -25,6 +26,32 @@ from app.discovery import (
 
 
 class TestDiscovery(unittest.TestCase):
+    def test_default_verifier_constructs_and_closes_real_client_factory(self) -> None:
+        from app.crawling.upstream_adapter import public_http_client
+        created = []
+
+        def factory(**kwargs):
+            # Keep the real factory signature/behavior; only replace its network
+            # transport. Injecting an AsyncClient here hid unsupported kwargs.
+            client = public_http_client(**kwargs)
+            created.append(client)
+            return client
+
+        def handler(request):
+            return httpx.Response(200,headers={"content-type":"text/html"},
+                text="<html><head><title>Example</title></head><body>Example</body></html>")
+
+        candidate = normalize_and_dedup_results([
+            SearchResultItem(title="Example",link="https://example.com/news")])[0]
+        with patch("app.discovery.verifier.public_http_client",side_effect=factory), \
+             patch("sellbird.public_http.PublicHTTPTransport",side_effect=lambda:httpx.MockTransport(handler)):
+            single = asyncio.run(verify_company_website(candidate))
+            batch = asyncio.run(verify_discovered_companies([candidate]))
+        self.assertEqual(single.target.verification_status,"verified")
+        self.assertEqual(batch[0].target.verification_status,"verified")
+        self.assertEqual(len(created),2)
+        self.assertTrue(all(client.follow_redirects and client.is_closed for client in created))
+
     def test_load_queries_yml(self) -> None:
         cfg_path = Path(__file__).resolve().parents[1] / "config" / "queries.yml"
         cfg = load_queries_config(cfg_path)

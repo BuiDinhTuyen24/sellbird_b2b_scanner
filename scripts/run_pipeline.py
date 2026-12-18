@@ -24,6 +24,7 @@ import sys
 import uuid
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -38,6 +39,7 @@ from app.contracts import (  # noqa: E402
 from app.crawling.crawler import WebsiteCrawler  # noqa: E402
 from app.crawling.upstream_adapter import normalize_domain  # noqa: E402
 from app.detection.engine import RulesPageDetector  # noqa: E402
+from app.detection.run_quality import summarize_run_quality  # noqa: E402
 from app.discovery.serper import SerperSearchProvider, load_queries_config  # noqa: E402
 from app.discovery.verifier import build_company_id, discover_and_normalize  # noqa: E402
 from app.pipeline.orchestrator import (  # noqa: E402
@@ -107,8 +109,8 @@ def _load_optional_supabase_store(use_supabase: bool, logger: logging.Logger) ->
 
 def _load_optional_scorer(
     enable_scoring: bool, logger: logging.Logger
-) -> Callable[[ProcessedPage], None] | None:
-    """Resolve optional app.scoring callback when implemented by Hải."""
+) -> Callable[[ProcessedPage], dict[str, Any] | None] | None:
+    """Resolve the Scoring callback that returns a separately validated sidecar."""
     if not enable_scoring:
         return None
     try:
@@ -170,10 +172,39 @@ def filter_verified_targets(
     return verified, unverified_count
 
 
+def load_company_targets(path: str | Path, *, max_companies: int) -> list[CompanyTarget]:
+    """Read previously verified/curated identities without inventing brand aliases.
+
+    Input is a list of CompanyTarget records. Verification must be explicit;
+    unverified records remain unverified and are filtered before crawling.
+    """
+    records = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(records,list):
+        raise ValueError("Company input must be a JSON array")
+    results, seen, seen_ids = [], set(), set()
+    for row in records:
+        if not isinstance(row,dict) or "verification_status" not in row:
+            raise ValueError("Company input requires an explicit verification_status")
+        target = CompanyTarget.model_validate(row)
+        parsed = urlsplit(target.official_url)
+        if (not target.company_name.strip() or not target.company_id.strip()
+                or parsed.scheme not in ("http","https") or parsed.username or parsed.password
+                or not parsed.hostname or normalize_domain(target.official_url) != target.normalized_domain):
+            raise ValueError("Invalid company identity/official URL")
+        if target.normalized_domain in seen or target.company_id in seen_ids:
+            raise ValueError("Duplicate company domain/ID in input")
+        seen.add(target.normalized_domain)
+        seen_ids.add(target.company_id)
+        results.append(target)
+    # Validate every record, including any rows beyond the execution cap.
+    return results[:max(1,min(max_companies,DEFAULT_MAX_COMPANIES))]
+
+
 async def run_pipeline(
     *,
     mode: str = "urls",
     urls: list[str] | None = None,
+    companies_file: str | Path | None = None,
     queries_path: str | Path = DEFAULT_QUERIES_PATH,
     max_companies: int = DEFAULT_MAX_COMPANIES,
     max_pages: int = DEFAULT_MAX_PAGES_PER_DOMAIN,
@@ -199,6 +230,7 @@ async def run_pipeline(
             out_path=out_path,
             mode=mode,
             urls=urls,
+            companies_file=companies_file,
             queries_path=queries_path,
             max_companies=max_companies,
             max_pages=max_pages,
@@ -236,6 +268,7 @@ async def _run_pipeline_with_logger(
     crawler: WebsiteCrawler | None,
     discovery_provider: Any | None,
     discovery_http_client: Any | None = None,
+    companies_file: str | Path | None = None,
 ) -> tuple[RunSummary, list[ProcessedPage], int]:
 
     capped_companies = max(1, min(max_companies, DEFAULT_MAX_COMPANIES))
@@ -255,10 +288,13 @@ async def _run_pipeline_with_logger(
     raw_targets: list[CompanyTarget] = []
     discovered_objects: list[Any] = []
     discovered_meta: list[dict[str, Any]] = []
+    if companies_file is not None and (mode != "urls" or urls):
+        raise ValueError("Use companies_file with mode=urls and without additional URLs")
     if mode == "urls":
-        raw_targets = build_targets_from_urls(urls or [], max_companies=capped_companies)
+        raw_targets = (load_company_targets(companies_file,max_companies=capped_companies) if companies_file
+                       else build_targets_from_urls(urls or [],max_companies=capped_companies))
         discovered_objects = list(raw_targets)
-        logger.info("Loaded %d target(s) from explicit URLs", len(raw_targets))
+        logger.info("Loaded %d target(s) from %s",len(raw_targets),"company metadata" if companies_file else "explicit URLs")
     elif mode == "discovery":
         config = load_queries_config(queries_path)
         config.max_companies_per_run = min(config.max_companies_per_run, capped_companies)
@@ -380,6 +416,8 @@ async def _run_pipeline_with_logger(
         "unverified_skipped": unverified_skipped,
         "signals_detected": signals_total,
         "summary": summary.model_dump(mode="json"),
+        "quality":summarize_run_quality(summary,pages,detection_expected=detector is not None,
+                                       scoring_expected=scorer is not None),
     }
     (out_path / "run_summary.json").write_text(
         json.dumps(summary_payload, ensure_ascii=False, indent=2),
@@ -428,6 +466,8 @@ def _build_parser() -> argparse.ArgumentParser:
         default=str(DEFAULT_QUERIES_PATH),
         help="Path to queries.yml (used when --mode discovery).",
     )
+    parser.add_argument("--companies-file",default=None,
+        help="Previously verified CompanyTarget JSON records with publisher names (mode=urls, omit --urls).")
     parser.add_argument(
         "--max-companies",
         type=int,
@@ -485,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
         run_pipeline(
             mode=args.mode,
             urls=args.urls,
+            companies_file=args.companies_file,
             queries_path=args.queries_file,
             max_companies=args.max_companies,
             max_pages=args.max_pages,

@@ -299,7 +299,6 @@ async def verify_company_website(
     owned_client = client is None
     active_client = client or public_http_client(
         timeout=timeout_seconds,
-        follow_redirects=True,
         headers={"User-Agent": user_agent},
     )
     try:
@@ -404,7 +403,6 @@ async def verify_discovered_companies(
     owned_client = client is None
     active_client = client or public_http_client(
         timeout=timeout_seconds,
-        follow_redirects=True,
         headers={"User-Agent": user_agent},
     )
     try:
