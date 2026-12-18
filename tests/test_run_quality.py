@@ -76,11 +76,11 @@ class RunQualityTests(unittest.TestCase):
 
 
 class CompanyMetadataInputTests(unittest.TestCase):
-    def load(self, rows, cap=30):
+    def load(self, rows):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"companies.json"
             path.write_text(json.dumps(rows),encoding="utf-8")
-            return load_company_targets(path,max_companies=cap)
+            return load_company_targets(path)
 
     def test_explicit_verification_and_domain_binding_are_required(self):
         base = TARGET.model_dump(mode="json")
@@ -93,16 +93,46 @@ class CompanyMetadataInputTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load([base])
 
-    def test_duplicates_and_invalid_rows_beyond_execution_cap_are_rejected(self):
+    def test_duplicates_and_invalid_late_rows_are_rejected(self):
         base = TARGET.model_dump(mode="json")
         for second in (base, {**base,"normalized_domain":"other.example","official_url":"https://other.example"},
                        {**base,"company_id":"other","verification_status":"invalid"}):
             with self.subTest(second=second), self.assertRaises(ValueError):
-                self.load([base,second],cap=1)
+                self.load([base,second])
 
     def test_unverified_metadata_is_not_promoted_by_loader(self):
         target = self.load([{**TARGET.model_dump(),"verification_status":"unverified"}])[0]
         self.assertEqual(target.verification_status,"unverified")
+
+    def test_cli_filters_unverified_before_applying_company_cap(self):
+        for cap, verified_count, expected in ((2,3,2),(99,35,30)):
+            with self.subTest(cap=cap), tempfile.TemporaryDirectory() as tmp, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                rows = [{"company_id":f"company-{i}","company_name":f"Company {i}",
+                         "normalized_domain":f"company{i}.example",
+                         "official_url":f"https://company{i}.example",
+                         "verification_status":"unverified" if i < 2 else "verified"}
+                        for i in range(verified_count+2)]
+                path = Path(tmp)/"companies.json"
+                path.write_text(json.dumps(rows),encoding="utf-8")
+
+                class RecordingCrawler(_StubCrawler):
+                    def __init__(self):
+                        super().__init__({row["normalized_domain"]:[] for row in rows if row["verification_status"] == "verified"})
+                        self.visited = []
+
+                    async def crawl_company(self,target):
+                        self.visited.append(target.company_id)
+                        return await super().crawl_company(target)
+
+                crawler = RecordingCrawler()
+                summary,_,code = asyncio.run(run_pipeline(companies_file=path,max_companies=cap,
+                                                          crawler=crawler,output_dir=tmp))
+                self.assertEqual(code,0)
+                self.assertEqual(summary.companies_attempted,expected)
+                self.assertEqual(crawler.visited,[f"company-{i}" for i in range(2,expected+2)])
+                report = json.loads((Path(tmp)/"run_summary.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["unverified_skipped"],2)
 
     def test_cli_keeps_verified_publisher_identity_and_exports_quality(self):
         target = TARGET.model_copy(update={"company_name":"Công ty ABC"})

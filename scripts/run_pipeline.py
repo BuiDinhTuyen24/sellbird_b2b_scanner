@@ -172,7 +172,7 @@ def filter_verified_targets(
     return verified, unverified_count
 
 
-def load_company_targets(path: str | Path, *, max_companies: int) -> list[CompanyTarget]:
+def load_company_targets(path: str | Path) -> list[CompanyTarget]:
     """Read previously verified/curated identities without inventing brand aliases.
 
     Input is a list of CompanyTarget records. Verification must be explicit;
@@ -196,8 +196,9 @@ def load_company_targets(path: str | Path, *, max_companies: int) -> list[Compan
         seen.add(target.normalized_domain)
         seen_ids.add(target.company_id)
         results.append(target)
-    # Validate every record, including any rows beyond the execution cap.
-    return results[:max(1,min(max_companies,DEFAULT_MAX_COMPANIES))]
+    # Preserve all records for verification filtering and skip accounting.
+    # filter_verified_targets applies the execution cap to verified companies.
+    return results
 
 
 async def run_pipeline(
@@ -291,7 +292,7 @@ async def _run_pipeline_with_logger(
     if companies_file is not None and (mode != "urls" or urls):
         raise ValueError("Use companies_file with mode=urls and without additional URLs")
     if mode == "urls":
-        raw_targets = (load_company_targets(companies_file,max_companies=capped_companies) if companies_file
+        raw_targets = (load_company_targets(companies_file) if companies_file
                        else build_targets_from_urls(urls or [],max_companies=capped_companies))
         discovered_objects = list(raw_targets)
         logger.info("Loaded %d target(s) from %s",len(raw_targets),"company metadata" if companies_file else "explicit URLs")
