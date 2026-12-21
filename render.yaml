@@ -1,0 +1,63 @@
+services:
+  - type: worker
+    name: mcna-b2b-training-radar
+    runtime: docker
+    dockerfilePath: ./Dockerfile.mcna
+    dockerContext: .
+    plan: starter
+    numInstances: 1
+    autoDeployTrigger: commit
+
+    disk:
+      name: mcna-radar-data
+      mountPath: /app/data
+      sizeGB: 1
+
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+      - key: MCNA_DATABASE_PATH
+        value: /app/data/mcna_radar.sqlite3
+
+      - key: SERPER_API_KEY
+        sync: false
+
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_ADMIN_IDS
+        sync: false
+
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+
+      - key: MCNA_PORTFOLIO_PATH
+        value: /app/data/portfolio.pdf
+
+      - key: MCNA_SCAN_INTERVAL_MINUTES
+        value: "360"
+      - key: MCNA_SEARCH_COUNTRY
+        value: vn
+      - key: MCNA_SEARCH_LANGUAGE
+        value: vi
+      - key: MCNA_MAX_RESULTS_PER_QUERY
+        value: "10"
+      - key: MCNA_TOPICS
+        value: "ChatGPT,đào tạo AI,Power BI,Power Automate,Automation,Data Analytics,RPA,Copilot"
+
+      - key: MCNA_EMAIL_SUBJECT
+        value: "MCNA | Đề xuất hợp tác đào tạo doanh nghiệp"
+            - key: MCNA_EMAIL_BODY
+        value: "Kính gửi Quý doanh nghiệp,\n\nMCNA xin giới thiệu chương trình đào tạo {topic} dành cho đội ngũ {company}..."
