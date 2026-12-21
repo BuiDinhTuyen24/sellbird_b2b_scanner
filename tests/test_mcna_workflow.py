@@ -6,7 +6,7 @@ import json
 import smtplib
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from threading import Lock
+from threading import Barrier, Lock
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -140,7 +140,14 @@ def test_repeated_approval_only_sends_once(tmp_path):
     q = ReviewQueue(tmp_path / "queue.db")
     ident = q.add_lead(lead())
 
-    store = FakeStore()
+    approvals = Barrier(4, timeout=5)
+
+    class ConcurrentStore(FakeStore):
+        def approve(self, lead):
+            approvals.wait()
+            return super().approve(lead)
+
+    store = ConcurrentStore()
     mail = MagicMock()
 
     flow = Workflow(q, store, None, mail)
@@ -149,9 +156,25 @@ def test_repeated_approval_only_sends_once(tmp_path):
         results = list(pool.map(flow.approve, [ident] * 4))
 
     assert results.count("sent") == 1
+    assert results.count("not_pending") == 3
     assert len(store.rows) == 1
     mail.assert_called_once()
     assert q.get(ident)["status"] == "approved"
+
+
+def test_pilot_dry_run_persists_approval_without_email(tmp_path):
+    queue = ReviewQueue(tmp_path / "queue.db")
+    ident = queue.add_lead(lead())
+    store = FakeStore()
+    mailer = MagicMock()
+    flow = Workflow(queue, store, SimpleNamespace(email_dry_run=True), mailer)
+
+    assert flow.approve(ident) == "approved_dry_run"
+    assert flow.approve(ident) == "not_pending"
+    assert queue.get(ident)["status"] == "approved"
+    assert len(store.rows) == 1
+    assert next(iter(store.rows.values()))["email_status"] == "pending"
+    mailer.assert_not_called()
 
 
 def test_smtp_refusal_keeps_lead_and_explicit_retry(tmp_path):

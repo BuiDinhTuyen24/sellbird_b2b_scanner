@@ -1,5 +1,14 @@
 # Báo cáo tích hợp Supabase cho MCNA
 
+## Kiểm chứng trước pilot
+
+- Migration `sql/001_mcna_supabase.sql` chạy nguyên file trên PostgreSQL cục bộ (PGlite). RPC `mcna_approve` lưu đúng các trường Lead, dùng `quote` làm `evidence` khi thiếu trường `evidence`, và đặt `email_status=pending`.
+- Duyệt lại cùng URL trả cùng ID `1` và giữ dữ liệu gốc. Thêm URL khác cùng doanh nghiệp/email cho kết quả 2 Lead và 2 bản ghi `approved`. RPC từ chối email trống, ngày sai và quyền `anon`/`authenticated`.
+- Chạy `python -m pytest --noconftest -p no:cacheprovider tests/test_mcna_radar.py tests/test_mcna_workflow.py -q` đạt 19/19. Ca duyệt đồng thời cho đúng một lần hoàn tất. Ca pilot xác nhận Lead được lưu, bấm lại trả `not_pending` và SMTP không được gọi.
+- `render.yaml` đã được kiểm tra bằng parser YAML và đặt `MCNA_EMAIL_DRY_RUN=true`. Approve vẫn yêu cầu email theo luồng hiện tại. Supabase và Telegram thật còn chờ lượt pilot trên môi trường test.
+
+Các mục bên dưới ghi lại kết quả của lượt bàn giao trước.
+
 ## Kết quả
 
 Đã tích hợp luồng xét duyệt theo từng URL vào bản ZIP đã bàn giao trước. Mã Sellbird gốc được giữ nguyên. Chưa triển khai Cloud, chưa chạy migration trên PostgreSQL thật, chưa gọi API hoặc gửi email thật.

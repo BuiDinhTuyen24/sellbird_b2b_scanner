@@ -96,6 +96,9 @@ class Workflow:
 
         # 4. Complete the local approval only after Supabase confirms.
         if not self.queue.complete_approval(ident):
+            current = self.queue.get(ident)
+            if current and current.get("status") == "approved" and self._normalize_url(current.get("url")) == url:
+                return "not_pending"
             raise StoreError(
                 "Supabase đã lưu Lead nhưng SQLite chưa xác nhận "
                 "được trạng thái duyệt. Cần đối soát."

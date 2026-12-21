@@ -46,6 +46,9 @@ services:
       - key: MCNA_PORTFOLIO_PATH
         value: /app/data/portfolio.pdf
 
+      - key: MCNA_EMAIL_DRY_RUN
+        value: "true"
+
       - key: MCNA_SCAN_INTERVAL_MINUTES
         value: "360"
       - key: MCNA_SEARCH_COUNTRY
@@ -59,5 +62,5 @@ services:
 
       - key: MCNA_EMAIL_SUBJECT
         value: "MCNA | Đề xuất hợp tác đào tạo doanh nghiệp"
-            - key: MCNA_EMAIL_BODY
+      - key: MCNA_EMAIL_BODY
         value: "Kính gửi Quý doanh nghiệp,\n\nMCNA xin giới thiệu chương trình đào tạo {topic} dành cho đội ngũ {company}..."

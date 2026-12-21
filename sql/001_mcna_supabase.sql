@@ -1,4 +1,3 @@
-sql
 -- MCNA Supabase migration
 -- Run once in the Supabase SQL Editor before starting the MCNA worker.
 -- RLS intentionally remains disabled for the initial deployment.
