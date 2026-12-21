@@ -518,3 +518,50 @@ def test_unconfirmed_save_keeps_pending_evidence(tmp_path):
     assert q.get(ident)["quote"] == "quote"
 
     mail.assert_not_called()
+
+
+def test_telegram_retries_approval_after_lost_supabase_response(monkeypatch, tmp_path):
+    queue = ReviewQueue(tmp_path / "queue.db")
+    ident = queue.add_lead(lead("https://example.vn/a?utm_source=test#part"))
+    settings = telegram_settings()
+    settings.email_dry_run = True
+    settings.supabase_url = "https://example.supabase.co"
+    settings.supabase_service_role_key = "fake-test-key"
+    rows = {}
+    requests = []
+
+    def rpc(request):
+        assert request.url.path == "/rest/v1/rpc/mcna_approve"
+        payload = json.loads(request.content)["p_lead"]
+        assert payload["url"] == "https://example.vn/a"
+        requests.append(payload)
+        row = rows.setdefault(payload["url"], {**payload, "id": 101, "email_status": "pending"})
+        if len(requests) == 1:
+            raise httpx.ReadTimeout("Simulated lost reply after commit", request=request)
+        return httpx.Response(200, json=row)
+
+    store = SupabaseStore(settings, transport=httpx.MockTransport(rpc))
+    mailer = MagicMock()
+    workflow = Workflow(queue, store, settings, mailer)
+    monkeypatch.setattr(telegram, "make_workflow", lambda *_: workflow)
+    bot = telegram.TelegramBot(settings, queue)
+    monkeypatch.setattr(bot, "call", MagicMock())
+    callback = prepare_telegram_callback(queue, ident, "approve")
+
+    bot.handle_callback(callback)
+    assert queue.get(ident)["status"] == "pending"
+    assert queue.get(ident)["quote"] == "quote"
+    assert not any(call.args[0] == "editMessageText" for call in bot.call.call_args_list)
+    assert any(call.kwargs.get("show_alert") for call in bot.call.call_args_list)
+
+    bot.call.reset_mock()
+    bot.handle_callback({**callback, "id": "callback-retry"})
+    edits = [call for call in bot.call.call_args_list if call.args[0] == "editMessageText"]
+    assert len(edits) == 1
+    assert edits[0].kwargs["reply_markup"] == {"inline_keyboard": []}
+    assert queue.get(ident)["status"] == "approved"
+    assert len(rows) == 1
+
+    bot.handle_callback({**callback, "id": "callback-duplicate"})
+    assert len(requests) == 2
+    mailer.assert_not_called()
