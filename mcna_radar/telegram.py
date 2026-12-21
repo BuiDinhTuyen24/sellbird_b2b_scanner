@@ -273,15 +273,9 @@ class TelegramBot:
     # Send pending review messages
     # ---------------------------------------------------------
 
-    def send_lead(self, lead_id):
-        lead = self.db.get(lead_id)
-
-        if not lead or lead.get("status") != "pending":
-            return False
-
-        text = self._build_lead_message(lead)
-
-        keyboard = {
+    @staticmethod
+    def _review_keyboard(lead_id):
+        return {
             "inline_keyboard": [
                 [
                     {
@@ -295,6 +289,19 @@ class TelegramBot:
                 ]
             ]
         }
+
+    def send_lead(self, lead_id):
+        lead = self.db.get(lead_id)
+
+        if (
+            not lead
+            or lead.get("status") != "pending"
+            or lead.get("telegram_message_id") is not None
+        ):
+            return False
+
+        text = self._build_lead_message(lead)
+        keyboard = self._review_keyboard(lead_id)
 
         try:
             result = self.call(
@@ -352,14 +359,23 @@ class TelegramBot:
 
     def _answer(self, callback_id, text, show_alert=False):
         if not callback_id:
-            return
+            return False
 
-        self.call(
-            "answerCallbackQuery",
-            callback_query_id=callback_id,
-            text=str(text)[:200],
-            show_alert=show_alert,
-        )
+        try:
+            self.call(
+                "answerCallbackQuery",
+                callback_query_id=callback_id,
+                text=str(text)[:200],
+                show_alert=show_alert,
+            )
+            return True
+        except TelegramError as exc:
+            print(
+                f"[TELEGRAM ANSWER ERROR] "
+                f"{type(exc).__name__}: {exc}",
+                flush=True,
+            )
+            return False
 
     def _mark_processed(self, callback, text):
         """Edit the review message and remove its inline buttons."""
@@ -497,12 +513,25 @@ class TelegramBot:
         # -----------------------------------------------------
 
         if action == "reject":
-            changed = self.db.reject(lead_id)
+            try:
+                changed = self.db.reject(lead_id)
+            except Exception as exc:
+                print(
+                    f"[REJECT ERROR] Lead #{lead_id}: "
+                    f"{type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+                self._answer(
+                    callback_id,
+                    "Lỗi xử lý Reject. Chưa thay đổi trạng thái Lead.",
+                    show_alert=True,
+                )
+                return
 
             if not changed:
                 self._answer(
                     callback_id,
-                    "Lead đã được xử lý hoặc không tồn tại.",
+                    "Lead đang chờ đối soát, đã được xử lý hoặc không tồn tại.",
                     show_alert=True,
                 )
                 return
@@ -568,36 +597,45 @@ class TelegramBot:
             )
             return
 
-        processed_messages = {
+        processed_outcomes = {
             "approved_dry_run": (
+                "Đã duyệt và lưu Supabase (chế độ thử nghiệm).",
+                False,
                 "✅ <b>ĐÃ DUYỆT LEAD</b>\n\n"
                 "Lead đã được lưu vào Supabase.\n"
-                "Chế độ thử nghiệm: chưa gửi email."
+                "Chế độ thử nghiệm: chưa gửi email.",
             ),
             "sent": (
+                "Đã duyệt và gửi email thành công.",
+                False,
                 "✅ <b>ĐÃ DUYỆT LEAD</b>\n\n"
-                "Email và portfolio đã được gửi."
+                "Email và portfolio đã được gửi.",
             ),
             "failed": (
-                "⚠️ <b>ĐÃ DUYỆT LEAD</b>\n\n"
-                "Lead đã được lưu nhưng gửi email thất bại."
+                "Đã lưu Lead vào Supabase nhưng gửi email thất bại.",
+                True,
+                "⚠️ <b>ĐÃ DUYỆT LEAD (GỬI EMAIL THẤT BẠI)</b>\n\n"
+                "Lead đã được lưu vào Supabase nhưng gửi email thất bại.",
             ),
             "uncertain": (
-                "⚠️ <b>ĐÃ DUYỆT LEAD</b>\n\n"
-                "Chưa xác định được kết quả gửi email. Cần đối soát."
+                "Đã lưu Lead nhưng chưa xác nhận được kết quả gửi email.",
+                True,
+                "⚠️ <b>ĐÃ DUYỆT LEAD (CẦN ĐỐI SOÁT EMAIL)</b>\n\n"
+                "Lead đã được lưu nhưng chưa xác định được kết quả gửi email. Cần đối soát.",
             ),
         }
 
-        if result in processed_messages:
+        if result in processed_outcomes:
+            answer_text, show_alert, processed_text = processed_outcomes[result]
             self._answer(
                 callback_id,
-                "Đã xử lý thành công.",
-                show_alert=False,
+                answer_text,
+                show_alert=show_alert,
             )
 
             self._mark_processed(
                 callback,
-                processed_messages[result],
+                processed_text,
             )
             return
 
@@ -655,10 +693,27 @@ class TelegramBot:
 
         if command == "/pending":
             if len(parts) != 1:
+                self.call(
+                    "sendMessage",
+                    chat_id=chat["id"],
+                    text="Cú pháp: /pending",
+                )
                 return
 
-            sent = self.notify_pending()
-            count = len(self.db.pending())
+            try:
+                sent = self.notify_pending()
+                count = len(self.db.pending())
+            except Exception as exc:
+                print(
+                    f"[PENDING ERROR] {type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+                self.call(
+                    "sendMessage",
+                    chat_id=chat["id"],
+                    text="Lỗi khi gửi danh sách Lead chờ duyệt. Kiểm tra log terminal.",
+                )
+                return
 
             self.call(
                 "sendMessage",
@@ -691,10 +746,51 @@ class TelegramBot:
             lead_id = int(parts[1])
             email = parts[2].strip()
 
-            changed = self.db.set_email(
-                lead_id,
-                email,
-            )
+            try:
+                changed = self.db.set_email(
+                    lead_id,
+                    email,
+                )
+            except Exception as exc:
+                print(
+                    f"[SETEMAIL ERROR] Lead #{lead_id}: "
+                    f"{type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+                self.call(
+                    "sendMessage",
+                    chat_id=chat["id"],
+                    text=(
+                        f"Lỗi khi cập nhật email cho Lead #{lead_id}. "
+                        "Chưa thay đổi dữ liệu."
+                    ),
+                )
+                return
+
+            if changed:
+                updated_lead = self.db.get(lead_id)
+                msg_id = (
+                    updated_lead.get("telegram_message_id")
+                    if isinstance(updated_lead, dict)
+                    else None
+                )
+                if msg_id is not None:
+                    try:
+                        self.call(
+                            "editMessageText",
+                            chat_id=self.chat_id,
+                            message_id=msg_id,
+                            text=self._build_lead_message(updated_lead),
+                            parse_mode="HTML",
+                            disable_web_page_preview=True,
+                            reply_markup=self._review_keyboard(lead_id),
+                        )
+                    except TelegramError as exc:
+                        print(
+                            f"[TELEGRAM REFRESH ERROR] Lead #{lead_id}: "
+                            f"{type(exc).__name__}: {exc}",
+                            flush=True,
+                        )
 
             self.call(
                 "sendMessage",
@@ -758,14 +854,21 @@ class TelegramBot:
                         "Telegram update thiếu update_id hợp lệ."
                     )
 
-                if "callback_query" in update:
-                    self.handle_callback(
-                        update["callback_query"]
-                    )
+                try:
+                    if "callback_query" in update:
+                        self.handle_callback(
+                            update["callback_query"]
+                        )
 
-                elif "message" in update:
-                    self._handle_message(
-                        update["message"]
+                    elif "message" in update:
+                        self._handle_message(
+                            update["message"]
+                        )
+                except Exception as exc:
+                    print(
+                        f"[TELEGRAM UPDATE ERROR] update_id={update_id}: "
+                        f"{type(exc).__name__}: {exc}",
+                        flush=True,
                     )
 
                 offset = update_id + 1
