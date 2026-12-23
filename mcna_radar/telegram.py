@@ -208,59 +208,46 @@ class TelegramBot:
     # ---------------------------------------------------------
 
     def _build_lead_message(self, lead):
+        lead_id = int(lead["id"])
         company = self._escape(lead.get("company"), 180)
         domain = self._escape(lead.get("domain"), 200)
         topic = self._escape(lead.get("topic"), 120)
 
-        email = self._escape(
-            lead.get("contact_email")
-            or "Chưa tìm thấy – cần bổ sung thủ công",
-            254,
-        )
+        raw_email = str(lead.get("contact_email") or "").strip()
+        if raw_email:
+            email = self._escape(raw_email, 254)
+        else:
+            email = f"Chưa có (dùng <code>/setemail {lead_id} email</code>)"
 
-        title = self._escape(lead.get("title"), 350)
+        title = self._escape(lead.get("title"), 300)
 
         quote = self._escape(
             lead.get("quote") or lead.get("snippet"),
-            650,
+            550,
         )
 
         raw_url = str(lead.get("url") or "").strip()
 
-        try:
-            score = max(
-                0,
-                min(100, int(lead.get("score") or 0)),
-            )
-        except (TypeError, ValueError):
-            score = 0
-
         lines = [
-            "🟡 <b>MCNA – LEAD MỚI</b>",
+            f"🏢 <b>MCNA · LEAD B2B #{lead_id}</b>",
             "",
-            f"<b>Doanh nghiệp:</b> {company}",
-            f"<b>Website:</b> {domain}",
-            f"<b>Nhu cầu:</b> {topic}",
-            f"<b>Điểm:</b> {score}/100",
-            f"<b>Email tìm thấy:</b> {email}",
+            f"• <b>Doanh nghiệp:</b> {company}",
+            f"• <b>Website:</b> {domain}",
+            f"• <b>Nhu cầu:</b> {topic}",
+            f"• <b>Email:</b> {email}",
             "",
-            f"<b>Bài viết:</b> {title}",
-            f"<b>Trích dẫn:</b> {quote}",
+            f"📝 <b>Bài viết:</b> {title}",
+            f"💬 <i>{quote}</i>",
             "",
         ]
 
         if self._valid_url(raw_url):
             safe_url = self._escape(raw_url, 1000)
             lines.append(
-                f'<a href="{safe_url}">Mở bài viết gốc</a>'
+                f'🔗 <a href="{safe_url}">Xem bài viết gốc</a>'
             )
         else:
-            lines.append("Không có URL bài viết hợp lệ.")
-
-        lines.extend([
-            "",
-            f"<b>ID:</b> {int(lead['id'])}",
-        ])
+            lines.append("🔗 Không có URL bài viết hợp lệ.")
 
         message = "\n".join(lines)
 

@@ -65,6 +65,14 @@ class Settings:
         repr=False,
     )
 
+    ai_filter_enabled: bool = True
+    ai_provider: str = "auto"
+    gemini_api_key: str = field(default="", repr=False)
+    openai_api_key: str = field(default="", repr=False)
+    ai_base_url: str = "https://api.openai.com/v1"
+    ai_model: str = ""
+    ai_fail_open: bool = False
+
     @classmethod
     def load(
         cls,
@@ -171,6 +179,20 @@ class Settings:
 
         supabase_url = env("SUPABASE_URL").rstrip("/")
 
+        raw_ai_enabled = env("MCNA_AI_FILTER_ENABLED", "true").lower()
+        if raw_ai_enabled not in ("true", "false", "1", "0", "yes", "no", "on", "off"):
+            raise ValueError("MCNA_AI_FILTER_ENABLED phải là true/false.")
+        ai_filter_enabled = raw_ai_enabled in ("true", "1", "yes", "on")
+
+        raw_ai_fail_open = env("MCNA_AI_FAIL_OPEN", "false").lower()
+        if raw_ai_fail_open not in ("true", "false", "1", "0", "yes", "no", "on", "off"):
+            raise ValueError("MCNA_AI_FAIL_OPEN phải là true/false.")
+        ai_fail_open = raw_ai_fail_open in ("true", "1", "yes", "on")
+
+        ai_provider = env("MCNA_AI_PROVIDER", "auto").lower()
+        if ai_provider not in ("auto", "gemini", "openai"):
+            raise ValueError("MCNA_AI_PROVIDER phải là auto, gemini hoặc openai.")
+
         return cls(
             serper_api_key=env("SERPER_API_KEY"),
 
@@ -221,6 +243,14 @@ class Settings:
             supabase_service_role_key=env(
                 "SUPABASE_SERVICE_ROLE_KEY"
             ),
+
+            ai_filter_enabled=ai_filter_enabled,
+            ai_provider=ai_provider,
+            gemini_api_key=env("GEMINI_API_KEY"),
+            openai_api_key=env("OPENAI_API_KEY"),
+            ai_base_url=env("MCNA_AI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
+            ai_model=env("MCNA_AI_MODEL"),
+            ai_fail_open=ai_fail_open,
         )
 
     # ---------------------------------------------------------
