@@ -1,0 +1,33 @@
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    MCNA_DATABASE_PATH=/app/data/mcna_radar.sqlite3
+
+WORKDIR /app
+
+# gosu dùng để chuyển từ root sang user app sau khi xử lý quyền disk.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gosu \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt pyproject.toml ./
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+RUN pip install --no-cache-dir --no-deps . \
+    && groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid 10001 --create-home app \
+    && mkdir -p /app/data \
+    && chown -R app:app /app
+
+COPY docker/mcna-entrypoint.sh /usr/local/bin/mcna-entrypoint
+
+RUN chmod +x /usr/local/bin/mcna-entrypoint
+
+ENTRYPOINT ["/usr/local/bin/mcna-entrypoint"]
+
+CMD ["python", "-m", "mcna_radar", "run"]
