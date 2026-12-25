@@ -13,6 +13,8 @@ from .workflow import make_workflow
 from .supabase_store import StoreError
 from .scanner import scan
 from .telegram import TelegramBot
+from .emailer import send_test_email
+from .emailer import send_test_email
 
 
 def build_parser():
@@ -22,12 +24,12 @@ def build_parser():
 
     parser.add_argument(
         "command",
-        choices=["scan", "bot", "run", "status", "retry"],
+        choices=["scan", "bot", "run", "status", "retry", "test-email"],
     )
 
     parser.add_argument(
         "review_id",
-        type=int,
+        type=str,
         nargs="?",
     )
 
@@ -158,11 +160,26 @@ def main():
     parser = build_parser()
     args = parser.parse_args()
 
-    if args.command == "retry" and args.review_id is None:
-        parser.error("Lệnh retry cần review_id.")
+    if args.command in ("retry", "test-email") and args.review_id is None:
+        parser.error("Lệnh này cần tham số: review_id hoặc địa chỉ email nhận test.")
+    if args.command == "retry":
+        try:
+            args.review_id = int(args.review_id)
+        except (TypeError, ValueError):
+            parser.error("review_id phải là số nguyên.")
 
     try:
         settings = Settings.load(args.env_file)
+        if args.command == "test-email":
+            send_test_email(settings, args.review_id)
+            print(f"[EMAIL TEST] Đã gửi email kiểm tra tới {args.review_id}")
+            return
+
+        if args.command == "test-email":
+            send_test_email(settings, args.review_id)
+            print(f"[EMAIL TEST] Đã gửi email kiểm tra tới {args.review_id}")
+            return
+
         queue = ReviewQueue(settings.database_path)
 
         if args.command == "scan":
