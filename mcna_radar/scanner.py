@@ -9,7 +9,34 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from .ai_filter import evaluate_lead_with_ai, resolve_ai_provider
 from .db import lead_url_key
+
+NOISE_DOMAINS = (
+    "google.com",
+    "google.com.vn",
+    "facebook.com",
+    "fb.com",
+    "tiktok.com",
+    "youtube.com",
+    "youtu.be",
+    "instagram.com",
+    "threads.net",
+    "reddit.com",
+    "shopee.vn",
+    "lazada.vn",
+    "tiki.vn",
+)
+
+
+def is_noise_domain(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+    if not host:
+        return True
+    return any(
+        host == bad or host.endswith(f".{bad}")
+        for bad in NOISE_DOMAINS
+    )
 
 
 POSITIVE = [
@@ -351,6 +378,10 @@ async def scan(settings, queue):
                     except ValueError:
                         continue
 
+                    # Skip obvious search/social/marketplace noise before fetching.
+                    if is_noise_domain(url):
+                        continue
+
                     # Each source URL is an independent review item.
                     if queue.seen(url):
                         continue
@@ -375,13 +406,40 @@ async def scan(settings, queue):
                     if not qualified:
                         continue
 
+                    company_name, domain = company_from(title, url)
+                    quote = make_quote(page, snippet)
+
+                    if resolve_ai_provider(settings):
+                        decision = await evaluate_lead_with_ai(
+                            client,
+                            settings,
+                            url=url,
+                            title=title,
+                            snippet=snippet,
+                            page_text=page,
+                            detected_topic=detected_topic,
+                        )
+                        if decision is not None and not decision.is_b2b_lead:
+                            print(
+                                f"[AI FILTER REJECT] {domain} | {decision.reason}",
+                                flush=True,
+                            )
+                            continue
+                        if decision is not None:
+                            if decision.company_name:
+                                company_name = decision.company_name
+                            if decision.topic:
+                                detected_topic = decision.topic
+                            if decision.summary:
+                                quote = decision.summary
+
                     lead = {
                         "url": url,
-                        "company": company_from(title, url)[0],
-                        "domain": company_from(title, url)[1],
+                        "company": company_name,
+                        "domain": domain,
                         "title": title[:500],
                         "snippet": snippet[:1200],
-                        "quote": make_quote(page, snippet),
+                        "quote": quote,
                         "topic": detected_topic,
                         "score": score,
                         "contact_email": email,
