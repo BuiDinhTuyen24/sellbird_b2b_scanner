@@ -60,6 +60,7 @@ class Settings:
     email_dry_run: bool = True
     smtp_security: str = "starttls"
     email_template_path: Path = Path("assets/mcna_email_preview.html")
+    email_images_dir: Path = Path("data/email_images")
 
     supabase_url: str = ""
     supabase_service_role_key: str = field(
@@ -275,7 +276,34 @@ class Settings:
     # Validation
     # ---------------------------------------------------------
 
+    def validate_ai(self):
+        """Do not silently skip AI when the operator has enabled it."""
+        if not self.ai_filter_enabled:
+            return
+        from .ai_filter import resolve_ai_provider
+
+        provider = resolve_ai_provider(self)
+        if provider is None:
+            raise ValueError(
+                "AI filter đang bật nhưng thiếu API key cho MCNA_AI_PROVIDER. "
+                "Kiểm tra GEMINI_API_KEY hoặc OPENAI_API_KEY."
+            )
+        if provider == "openai":
+            try:
+                url = urlsplit(self.ai_base_url)
+                port = url.port
+            except ValueError:
+                raise ValueError("MCNA_AI_BASE_URL không hợp lệ.") from None
+            if (
+                url.scheme != "https" or not url.hostname
+                or url.username is not None or url.password is not None
+                or url.query or url.fragment
+                or port == 0
+            ):
+                raise ValueError("MCNA_AI_BASE_URL phải là HTTPS, không chứa thông tin đăng nhập, query hoặc fragment.")
+
     def validate_scan(self):
+        self.validate_ai()
         if not self.serper_api_key:
             raise ValueError(
                 "Thiếu SERPER_API_KEY. "
