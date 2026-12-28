@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir --no-deps . \
     && mkdir -p /app/data \
     && chown -R app:app /app
 
-COPY docker/mcna-entrypoint.sh /usr/local/bin/mcna-entrypoint
+COPY mcna-entrypoint.sh /usr/local/bin/mcna-entrypoint
 
 RUN chmod +x /usr/local/bin/mcna-entrypoint
 

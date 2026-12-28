@@ -36,12 +36,48 @@ services:
         sync: false
       - key: SMTP_PORT
         value: "587"
+      - key: SMTP_SECURITY
+        value: starttls
+      - key: SMTP_SECURITY
+        value: starttls
       - key: SMTP_USERNAME
         sync: false
       - key: SMTP_PASSWORD
         sync: false
       - key: SMTP_FROM
         sync: false
+
+      - key: MCNA_EMAIL_TEMPLATE_PATH
+        value: assets/mcna_email_preview.html
+
+      - key: MCNA_AI_FILTER_ENABLED
+        value: "true"
+      - key: MCNA_AI_PROVIDER
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: MCNA_AI_MODEL
+        value: ""
+      - key: MCNA_AI_FAIL_OPEN
+        value: "false"
+
+      - key: MCNA_EMAIL_TEMPLATE_PATH
+        value: assets/mcna_email_preview.html
+
+      - key: MCNA_AI_FILTER_ENABLED
+        value: "true"
+      - key: MCNA_AI_PROVIDER
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: MCNA_AI_MODEL
+        value: ""
+      - key: MCNA_AI_FAIL_OPEN
+        value: "false"
 
       - key: MCNA_PORTFOLIO_PATH
         value: /app/data/portfolio.pdf

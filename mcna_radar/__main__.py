@@ -7,12 +7,16 @@ import asyncio
 import threading
 import time
 
+import httpx
+
 from .config import Settings
 from .review_queue import ReviewQueue
 from .workflow import make_workflow
 from .supabase_store import StoreError
 from .scanner import scan
 from .telegram import TelegramBot
+from .emailer import send_test_email
+from .ai_filter import evaluate_lead_with_ai, resolve_ai_provider, resolve_ai_model
 
 
 def build_parser():
@@ -22,12 +26,12 @@ def build_parser():
 
     parser.add_argument(
         "command",
-        choices=["scan", "bot", "run", "status", "retry"],
+        choices=["scan", "bot", "run", "status", "retry", "test-email", "test-ai"],
     )
 
     parser.add_argument(
         "review_id",
-        type=int,
+        type=str,
         nargs="?",
     )
 
@@ -154,15 +158,68 @@ def command_run(settings, queue):
             remaining -= step
 
 
+def command_test_ai(settings):
+    """Make two live AI requests without scanning or writing any Lead."""
+    settings.validate_ai()
+    provider = resolve_ai_provider(settings)
+    if not provider:
+        raise ValueError("Bật MCNA_AI_FILTER_ENABLED và cấu hình API trước khi test-ai.")
+    print(f"[AI TEST] provider={provider} | model={resolve_ai_model(settings, provider)}")
+
+    cases = (
+        ("B2B thật", True, "Công ty sản xuất ABC tìm đối tác đào tạo Power BI",
+         "Phòng nhân sự Công ty ABC cần thuê đơn vị đào tạo Power BI cho 50 nhân viên, đang nhận báo giá."),
+        ("Bài bán khóa học", False, "Học viện XYZ khai giảng khóa học Power BI",
+         "Đăng ký khóa học Power BI cá nhân hôm nay để nhận ưu đãi giảm học phí 30%."),
+    )
+
+    async def run_cases():
+        passed = 0
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            for name, expected, title, body in cases:
+                decision = await evaluate_lead_with_ai(
+                    client, settings, url="https://example.org/mcna-ai-test",
+                    title=title, snippet=body, page_text=body, detected_topic="Power BI",
+                )
+                if decision is None or decision.error:
+                    reason = decision.reason if decision else "no_decision"
+                    raise RuntimeError(f"AI TEST lỗi API: {reason}")
+                ok = decision.is_b2b_lead == expected
+                print(
+                    f"[AI TEST] {'PASS' if ok else 'FAIL'} | {name} | "
+                    f"expected={expected} actual={decision.is_b2b_lead} | {decision.reason}"
+                )
+                passed += int(ok)
+        if passed != len(cases):
+            raise RuntimeError(f"AI phân loại đúng {passed}/{len(cases)} mẫu.")
+        print(f"[AI TEST] PASS {passed}/{len(cases)} | Không gửi Telegram/email, không ghi database.")
+
+    asyncio.run(run_cases())
+
+
 def main():
     parser = build_parser()
     args = parser.parse_args()
 
-    if args.command == "retry" and args.review_id is None:
-        parser.error("Lệnh retry cần review_id.")
+    if args.command in ("retry", "test-email") and args.review_id is None:
+        parser.error("Lệnh này cần tham số: review_id hoặc địa chỉ email nhận test.")
+    if args.command == "retry":
+        try:
+            args.review_id = int(args.review_id)
+        except (TypeError, ValueError):
+            parser.error("review_id phải là số nguyên.")
 
     try:
         settings = Settings.load(args.env_file)
+        if args.command == "test-ai":
+            command_test_ai(settings)
+            return
+
+        if args.command == "test-email":
+            send_test_email(settings, args.review_id)
+            print(f"[EMAIL TEST] Đã gửi email kiểm tra tới {args.review_id}")
+            return
+
         queue = ReviewQueue(settings.database_path)
 
         if args.command == "scan":

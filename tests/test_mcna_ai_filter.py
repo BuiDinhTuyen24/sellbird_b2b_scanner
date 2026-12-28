@@ -242,3 +242,101 @@ def test_tuned_telegram_message_hides_score_and_has_clean_layout(tmp_path):
     assert "<b>Doanh nghiệp:</b> Công ty ABC" in msg
     assert "/setemail 35 email" in msg
     assert "Xem bài viết gốc" in msg
+
+
+def test_real_settings_load_and_ai_validation(monkeypatch, tmp_path):
+    import pytest
+    from mcna_radar.config import Settings
+
+    monkeypatch.setenv("MCNA_AI_FILTER_ENABLED", "true")
+    monkeypatch.setenv("MCNA_AI_PROVIDER", "gemini")
+    monkeypatch.setenv("MCNA_AI_MODEL", "models/test-gemini")
+    monkeypatch.setenv("MCNA_EMAIL_IMAGES_DIR", str(tmp_path / "images"))
+    monkeypatch.setenv("SERPER_API_KEY", "dummy")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("OPENAI_API_KEY", "other-provider-key")
+    settings = Settings.load(str(tmp_path / "not-present.env"))
+    assert settings.email_images_dir == tmp_path / "images"
+    with pytest.raises(ValueError, match="API key"):
+        settings.validate_scan()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini")
+    settings = Settings.load(str(tmp_path / "not-present.env"))
+    settings.validate_scan()
+    assert ai_filter.resolve_ai_model(settings, "gemini") == "test-gemini"
+
+    monkeypatch.setenv("MCNA_AI_FILTER_ENABLED", "false")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    Settings.load(str(tmp_path / "not-present.env")).validate_scan()
+
+
+def test_strict_response_and_http_status_are_reported_as_errors():
+    async def run(content=None, status=200):
+        def handler(request):
+            return httpx.Response(status, json={"choices": [{"message": {"content": content}}]})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await ai_filter.evaluate_lead_with_ai(
+                client, _ai_settings(openai_api_key="fake"), url="https://example.org",
+                title="Training", snippet="", page_text="", detected_topic="AI",
+            )
+
+    bad = asyncio.run(run('{"is_b2b_lead": "true"}'))
+    assert bad.error and not bad.is_b2b_lead
+    outage = asyncio.run(run(status=429))
+    assert outage.error and not outage.is_b2b_lead
+    assert outage.reason == "ai_error:HTTP 429"
+
+
+def test_scanner_deduplicates_rejected_urls_and_counts_errors(monkeypatch, tmp_path, capsys):
+    import pytest
+
+    q = ReviewQueue(tmp_path / "queue.db")
+    async def fake_search(*args):
+        return [{
+            "link": "https://example.org/lead",
+            "title": "Tìm đơn vị đào tạo Power Automate",
+            "snippet": "Tìm đối tác đào tạo",
+        }]
+    async def fake_enrich(*args):
+        return "", ""
+    calls = []
+    async def fake_ai(*args, **kwargs):
+        calls.append(kwargs["url"])
+        return ai_filter.AIFilterDecision(
+            False, provider="gemini", reason="ai_error:HTTP 429", error=True
+        )
+    monkeypatch.setattr(scanner, "search_serper", fake_search)
+    monkeypatch.setattr(scanner, "enrich", fake_enrich)
+    monkeypatch.setattr(scanner, "evaluate_lead_with_ai", fake_ai)
+
+    with pytest.raises(RuntimeError, match="AI filter"):
+        asyncio.run(scanner.scan(_ai_settings(gemini_api_key="fake"), q))
+    assert len(calls) == 1
+    assert not q.pending()
+    assert "accepted=0 rejected=0 errors=1" in capsys.readouterr().out
+
+
+def test_test_ai_command_uses_two_samples_and_never_touches_queue(monkeypatch, capsys):
+    from mcna_radar import __main__ as cli
+    import pytest
+
+    settings = _ai_settings(gemini_api_key="fake")
+    settings.validate_ai = lambda: None
+    calls = []
+
+    async def fake_ai(*args, **kwargs):
+        calls.append(kwargs)
+        positive = len(calls) == 1
+        return ai_filter.AIFilterDecision(positive, provider="gemini")
+    monkeypatch.setattr(cli, "evaluate_lead_with_ai", fake_ai)
+    cli.command_test_ai(settings)
+    assert len(calls) == 2
+    assert "PASS 2/2" in capsys.readouterr().out
+
+    async def fail(*args, **kwargs):
+        return ai_filter.AIFilterDecision(
+            True, provider="gemini", reason="ai_error:HTTP 401", error=True
+        )
+    monkeypatch.setattr(cli, "evaluate_lead_with_ai", fail)
+    with pytest.raises(RuntimeError, match="HTTP 401"):
+        cli.command_test_ai(settings)
