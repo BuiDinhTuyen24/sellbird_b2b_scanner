@@ -174,7 +174,14 @@ class Settings:
         portfolio_path = Path(
             env(
                 "MCNA_PORTFOLIO_PATH",
-                "assets/mcna-portfolio.pdf",
+                "data/mcna-portfolio.pdf",
+            )
+        ).expanduser()
+
+        email_images_dir = Path(
+            env(
+                "MCNA_EMAIL_IMAGES_DIR",
+                "data/email_images",
             )
         ).expanduser()
 
@@ -249,6 +256,7 @@ class Settings:
             ),
 
             email_dry_run=email_dry_run,
+            email_images_dir=email_images_dir,
             supabase_url=supabase_url,
             supabase_service_role_key=env(
                 "SUPABASE_SERVICE_ROLE_KEY"
